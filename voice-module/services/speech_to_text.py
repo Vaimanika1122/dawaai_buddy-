@@ -9,7 +9,8 @@ LANGUAGES = {
     "hindi": "hi",
     "kannada": "kn",
     "telugu": "te",
-    "hinglish": None
+    "hinglish": None,
+    "english": "en"
 }
 
 
@@ -20,18 +21,8 @@ def transcribe_groq(audio_bytes, language="hinglish"):
         "file": ("recording.wav", audio_bytes),
         "model": "whisper-large-v3",
         "temperature": 0,
-        "response_format": "json",
-        "prompt": (
-            "Medication conversation. "
-            "Metformin, Amlodipine, "
-            "BP ki goli, sugar ki goli."
-        )
+        "response_format": "json"
     }
-
-    language_code = LANGUAGES.get(language.lower())
-
-    if language_code:
-        options["language"] = language_code
 
     result = client.audio.transcriptions.create(**options)
 
