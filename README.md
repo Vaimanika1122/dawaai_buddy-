@@ -1,269 +1,221 @@
-﻿# 💊 Dawaai Buddy
+# Dawaai Buddy
+**A voice-first medication-support prototype for older adults and their caregivers**
 
-### Caring Today, for a Healthier Tomorrow
+**Team:** Scrumble Muffins | **Hackathon:** Scaler x Wispr Flow, Build for Bharat | **Theme:** Healthcare Access
 
-![Python](https://img.shields.io/badge/Python-FastAPI-blue)
-![Node.js](https://img.shields.io/badge/Node.js-Express-green)
-![Docker](https://img.shields.io/badge/Docker-Compose-blue)
-![AI](https://img.shields.io/badge/AI-Voice%20Assistant-purple)
-![Status](https://img.shields.io/badge/Status-Hackathon%20Prototype-orange)
+Dawaai Buddy explores a simple question: **Can an older adult report medication status using natural speech while a caregiver sees useful, safety-conscious updates?**
 
-## 🌍 Problem Statement
+This is a **hackathon prototype using fictional demonstration data**, not a medical device or production healthcare system.
 
-Elderly individuals often struggle with medication adherence due to forgetfulness, language barriers, complex digital interfaces and uncertainty about whether they have already taken their medicines.
+## Quick start — one Docker command
 
-Caregivers may also find it difficult to monitor medication routines and identify health concerns.
+### Requirements
+- Docker Desktop with Docker Compose
+- An internet connection to build images
+- A modern browser (Chrome recommended)
 
-## 💡 Our Solution
-
-Dawaai Buddy is an AI-powered, voice-first medication adherence and caregiver support platform designed to make medication management more accessible to elderly individuals.
-
-Instead of navigating complex interfaces, users can communicate naturally through voice while caregivers monitor reported medication activity through a dedicated dashboard.
-
-## ✨ Key Features
-
-| Feature | Description |
-|---|---|
-| Voice Assistant | Natural voice-based interaction |
-| Multilingual Recognition | English, Hindi, Hinglish and Telugu basic tests; Kannada not yet verified |
-| AI Intent Detection | Understands medication-related responses |
-| Dose Safety Engine | Requires explicit dose confirmation |
-| Duplicate Dose Protection | Prevents duplicate confirmation of a recorded demo dose |
-| Symptom Escalation | Generates urgent dashboard alerts |
-| Smart Refill Monitoring | Detects low medication stock |
-| Guardian Dashboard | Displays medication records and alerts |
-| Natural Voice Output | Neural speech synthesis using Edge TTS |
-| Senior-Friendly Interface | Accessible, simplified interaction |
-| Docker Deployment | Containerized application services |
-
-## 🧠 AI Intent Recognition
-
-The voice module identifies six primary intents:
-
-| Intent | Meaning |
-|---|---|
-| TAKEN | Medicine reportedly taken |
-| PARTIAL | Some medicines reportedly taken |
-| NOT_TAKEN | Medicine not taken |
-| REFUSED | Patient refuses medication |
-| UNSURE | Patient cannot remember |
-| SYMPTOM | Patient reports a health concern |
-
-The AI-generated interpretation is processed by a deterministic safety backend before a reply is spoken.
-
-## 🏗️ System Architecture
-
-```mermaid
-flowchart TD
-    A[Senior Voice Interface] --> B[Microphone Recording]
-    B --> C[FastAPI Voice Service]
-    C --> D[Groq Whisper STT]
-    D --> E[AI Intent Recognition]
-    E --> F[Frontend Orchestration]
-    F --> G[Node.js Safety Engine]
-    G --> H[Medication Records]
-    G --> I[Caregiver Dashboard Alerts]
-    G --> J[Safety Reply]
-    J --> K[Edge Neural TTS]
-    K --> L[Voice Playback]
-    H --> M[Medication Tracker]
-```
-
-## 🛠️ Technology Stack
-
-### Frontend
-- HTML5
-- CSS3
-- JavaScript
-- Browser Microphone APIs
-
-### Voice and Artificial Intelligence
-- Python
-- FastAPI
-- Groq Whisper Large V3
-- Groq LLM
-- Edge Neural Text-to-Speech
-
-### Backend
-- Node.js
-- Express.js
-- REST APIs
-- Deterministic safety rules
-- In-memory demo state
-
-### Deployment
-- Docker
-- Docker Compose
-- Nginx
-- Git and GitHub
-
-## 📂 Project Structure
-
-```text
-dawaai_buddy-/
-|
-|-- frontend/
-|   |-- index.html
-|   |-- css/
-|   |-- js/
-|   |-- img/
-|   |-- Dockerfile
-|
-|-- backend/
-|   |-- server.js
-|   |-- package.json
-|   |-- Dockerfile
-|
-|-- voice-module/
-|   |-- main.py
-|   |-- services/
-|   |-- static/
-|   |-- tests/
-|   |-- requirements.txt
-|   |-- .env.example
-|   |-- Dockerfile
-|
-
-|-- docker-compose.yml
-|-- README.md
-```
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Git
-- Docker Desktop
-- Groq API key (optional for startup; required for live AI voice processing)
-- Internet connection
-- Microphone-enabled browser
-
-### 1. Clone the repository
+Clone the **public default branch**:
 
 ```bash
-git clone -b integration https://github.com/Vaimanika1122/dawaai_buddy-.git
+git clone https://github.com/Vaimanika1122/dawaai_buddy-.git
 cd dawaai_buddy-
+docker compose up --build
 ```
 
-### 2. Optional: Configure environment variables
+Open **http://localhost:5500**.
 
-The application starts without an .env file or API keys. Evaluators may skip this step. Live AI voice processing requires a valid Groq API key.
+This starts all three services **without an API key or `.env` file**. The dashboard is accessible; cloud AI speech recognition and intent classification require a configured Groq key. Without one, the app should not be expected to process live speech.
 
-For Windows PowerShell:
+| Local service | Address | Purpose |
+| --- | --- | --- |
+| Frontend | http://localhost:5500 | Patient and caregiver interface |
+| Safety backend | http://localhost:8000/api/state | Medication and alert demo state |
+| Voice API | http://localhost:8002/docs | FastAPI documentation and voice endpoints |
 
+Stop with `Ctrl+C`, or use `docker compose down` from a second terminal. For detached mode use `docker compose up --build -d`.
+
+**Verified for submission:** A fresh public GitHub clone with no `voice-module/.env` passed `docker compose config --quiet`; all three Docker containers started successfully. This verifies keyless startup, **not** keyless AI processing or clinical safety.
+
+## Optional: Enable live AI voice recognition
+
+Copy the placeholder environment file, then enter your **own** Groq key. Never commit credentials.
+
+**Windows PowerShell:**
 ```powershell
 Copy-Item voice-module/.env.example voice-module/.env
 notepad voice-module/.env
-```
-
-Configure the following:
-
-```env
-STT_PROVIDER=groq
-GROQ_API_KEY=your_groq_api_key
-WISPR_API_KEY=
-```
-
-Never commit actual API keys.
-
-### 3. Start the application
-
-Ensure Docker Desktop is running.
-
-```bash
 docker compose up --build -d
 ```
 
-### 4. Access the application
-
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:5500 |
-| Safety Backend | http://localhost:8000 |
-| Voice Backend | http://localhost:8002 |
-| FastAPI Documentation | http://localhost:8002/docs |
-
-### Stop the application
-
+**macOS/Linux:**
 ```bash
-docker compose down
+cp voice-module/.env.example voice-module/.env
+# Edit voice-module/.env locally with a text editor.
+docker compose up --build -d
 ```
 
-## 🎙️ Demo Scenarios
+Example `voice-module/.env` contents:
 
-| Patient Response | Expected System Behaviour |
-|---|---|
-| I took Metformin | Requests explicit dose confirmation |
-| I forgot whether I took my medicine | Provides duplicate-dose precaution |
-| I haven't taken my medicine | Provides a safe response |
-| I have chest pain | Creates an urgent dashboard alert |
-| Repeated dose confirmation | Prevents duplicate stock deduction |
+```dotenv
+STT_PROVIDER=groq
+GROQ_API_KEY=YOUR_OWN_KEY_HERE
+WISPR_API_KEY=
+```
 
-Use fictional patient information for all demonstrations.
+The current `STT_PROVIDER` is `groq`. `WISPR_API_KEY` is a placeholder for **future** Wispr integration; Wispr is **not** currently used by this prototype. The `.env` files and virtual environments are excluded from version control and Docker build contexts.
 
-## 🔌 API Endpoints
+## What the prototype demonstrates
 
-| Method | Endpoint |
-|---|---|
-| GET | /health |
-| POST | /voice/process |
-| POST | /voice/intent |
-| POST | /voice/speak |
-| GET | /api/state |
-| POST | /api/voice-turn |
-| POST | /api/confirm-dose |
-| POST | /api/demo-reset |
+1. **Speak:** The browser records a microphone utterance in a voice-call interaction.
+2. **Transcribe:** A Python FastAPI service submits audio to Groq Whisper Large V3.
+3. **Interpret:** A Groq-hosted language model classifies the utterance into one of six intents.
+4. **Apply guardrails:** A separate Node.js safety backend determines the permitted response. An AI interpretation alone never records a taken dose.
+5. **Respond:** The browser plays an English safety-approved response using Edge neural text-to-speech.
+6. **Review:** A caregiver-oriented dashboard shows the demo medication state and symptom alerts.
 
-## 🛡️ Safety Principles
+### Supported intent labels
 
-- Explicit confirmation before recording a dose.
-- Prevention of duplicate dose records within the demo schedule.
-- No automatic dosage recommendations.
-- Symptom escalation through dashboard alerts.
-- Separation of AI interpretation and deterministic safety rules.
-- API keys excluded from version control.
+| Label | Meaning |
+| --- | --- |
+| `TAKEN` | Reports taking scheduled medicine(s) |
+| `PARTIAL` | Reports taking some of the scheduled medicine(s) |
+| `NOT_TAKEN` | Reports not taking medicine |
+| `REFUSED` | Refuses medication |
+| `UNSURE` | Cannot remember or unclear |
+| `SYMPTOM` | Reports a symptom or health concern |
 
-## 🔮 Future Enhancements
+**Safety behavior:** A `TAKEN` or `PARTIAL` classification requests explicit confirmation through the medication tracker; it does not mark a dose as taken by itself. Repeating confirmation for the same demo dose does not repeatedly reduce stock. `UNSURE` advises checking with a caregiver before another dose. A symptom report creates a dashboard alert; it is **not** a real emergency notification.
 
-- Wispr Flow API integration
-- Persistent database storage
-- Real-time caregiver notifications
-- WhatsApp and SMS integration
-- Multilingual spoken safety responses
-- Medicine strip recognition
-- Date-specific medication scheduling
-- Clinically validated safety workflows
+Speech understanding has been exercised with English, Hindi/Hinglish and some Telugu; Kannada and broader multilingual accuracy are **not fully validated**. Automatic detection may mis-transcribe medicine names or choose the wrong script. The final spoken safety responses are currently in English.
 
-## 📌 Current Limitations
+## Architecture
 
-This application is a hackathon prototype.
+```text
+Browser (HTML/CSS/JavaScript; microphone + dashboards)
+    |                  |
+    | /voice/process   | /api/voice-turn and /api/state
+    v                  v
+FastAPI voice API      Node.js / Express safety backend
+    |                  |
+    | Groq Whisper     | In-memory medicines, confirmations,
+    | Groq LLM         | refill warnings and dashboard alerts
+    v                  |
+Intent + transcript --> Safety decision
+                           |
+                           v
+                 /voice/speak (Edge TTS)
+                           |
+                           v
+                    Browser playback
+```
 
-- Groq Whisper is the current speech recognition provider.
-- Wispr Flow integration is planned.
-- Spoken safety replies currently use English.
-- Medication records reset when the backend restarts.
-- Caregiver alerts are dashboard-only.
-- Historical analytics and some verification features use simulated data.
-- Comprehensive browser and clinical validation remain pending.
+- **Frontend:** static HTML, CSS and JavaScript served by Nginx
+- **Safety/backend:** Express / Node.js, in-memory fictional patient state
+- **Voice:** Python, FastAPI, Groq Whisper Large V3, Groq LLM and Edge TTS
+- **Deployment:** Docker Compose for reproducible local startup; Railway used for an experimental public deployment
 
-## 👥 Team Contributions
+### Repository structure
 
-| Module | Responsibility |
-|---|---|
-| Frontend | UI/UX, accessibility and dashboards |
-| Voice and AI | Speech recognition, multilingual intent classification and voice synthesis |
-| Backend | Dose safety, medication state and alert management |
+```text
+dawaai_buddy-/
+├── frontend/
+│   ├── index.html
+│   ├── css/
+│   ├── js/
+│   ├── img/
+│   └── Dockerfile
+├── backend/
+│   ├── server.js
+│   ├── package.json
+│   └── Dockerfile
+├── voice-module/
+│   ├── main.py
+│   ├── services/
+│   ├── static/
+│   ├── tests/
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── Dockerfile
+├── docker-compose.yml
+├── .dockerignore
+└── README.md
+```
 
-## ⚠️ Disclaimer
+## Demo walkthrough
 
-Dawaai Buddy is an educational hackathon prototype and is not a substitute for professional medical advice. Medication confirmations represent self-reported information, not verified ingestion. It must not be used for real medical or emergency decisions.
+Use fictional data only. Start at http://localhost:5500 after Docker setup.
+
+| Test phrase | Expected *intended* behavior |
+| --- | --- |
+| "I have taken my Metformin tablet." | Recognize a reported dose; ask for manual confirmation |
+| "I don't remember if I took it." | Uncertainty response; caution about an additional dose |
+| "I haven't taken my medicine." | Not-taken response; no automatic dosage instruction |
+| "I have chest pain." | Safety response plus an urgent **dashboard-only** alert |
+
+Results can vary because transcription and intent classification use external AI services. Medicine-name matching is not perfectly reliable. Where recognition is uncertain, the conservative behavior is to request clarification rather than record ingestion.
+
+## API reference
+
+**Voice API (local port 8002)**
+
+| Method | Endpoint | Function |
+| --- | --- | --- |
+| GET | `/health` | Voice-service health |
+| POST | `/voice/process` | Audio transcription + intent extraction |
+| POST | `/voice/intent` | Intent extraction from supplied text |
+| POST | `/voice/speak` | Neural audio playback generation |
+
+**Safety API (local port 8000)**
+
+| Method | Endpoint | Function |
+| --- | --- | --- |
+| GET | `/api/state` | Read demonstration state |
+| POST | `/api/voice-turn` | Safety response and symptom alert |
+| POST | `/api/confirm-dose` | Explicit dose confirmation |
+| POST | `/api/demo-reset` | Reset demonstration data |
+
+Additional simulator and strip-verification routes in the backend are experimental and should not be treated as verified medication ingestion.
+
+## Public demo (optional)
+
+**Experimental site:** https://dawaaibuddy-production.up.railway.app
+
+The frontend and backend endpoints have responded publicly, but the cloud voice path has also shown intermittent timeouts. **Do not assume the public demo is always fully functional.** The source-controlled Docker workflow above is the primary evaluation path. Public visitors also share demo state, so do **not** enter real patient information.
+
+## Third-party dependencies, limitations and risks
+
+| Dependency | Usage | Main limitation/risk |
+| --- | --- | --- |
+| Groq Whisper Large V3 | Speech-to-text | Requires API key, connectivity, quota; medical names can be mistranscribed |
+| Groq-hosted LLM | Intent classification | Model may misclassify; outputs require independent safety handling |
+| Edge neural TTS | Spoken safety response | External network service; currently English only |
+| Railway | Optional cloud hosting | Availability, networking, quotas and possible billing |
+| Docker / Nginx / Node / FastAPI | Local app and API delivery | Requires Docker and a supported local machine |
+
+This prototype contains **in-memory**, non-persistent medication data. It has **no authentication or per-user isolation**, no clinically verified medical guidance, no validated medicine-strip verification, and no real SMS/WhatsApp/caregiver notifications. Some trends, historical call entries, contacts and verification flows are demonstration UI data. Public hosting should not be used with real health records or phone numbers. Demo phone/contact fields are illustrative and should not be used for outreach.
+
+## Product opportunity and launch hypothesis
+
+**Primary users:** older adults managing recurring medicines, family caregivers, and potentially care coordinators. **Initial use case:** an assisted household or senior-care pilot where speech reduces typing and a caregiver reviews status.
+
+**Pilot plan (proposed, not achieved):** conduct opt-in supervised usability tests with a small set of households; validate speech comprehensibility and false-positive/false-negative medicine matching; separately audit medication safety; add consent, authentication and persistence before any real-world deployment.
+
+**Possible distribution:** family caregiver referral, senior communities, local pharmacies and elder-care providers. A low-cost subscription or institutional licensing could be explored only after real validation. No adoption, market share, paid customers or clinical effectiveness is claimed.
+
+**Roadmap:** improve Indian-language speech and replies; integrate Wispr when available; harden safety and confirmatory workflows; add secure user accounts, persistent schedules and authorized caregiver notifications; clinically validate before healthcare use.
+
+## Team
+
+**Scrumble Muffins** — students at CMR Institute of Technology, Bengaluru.
+
+- Frontend and user experience
+- Voice AI and speech integration
+- Backend state and safety logic
+
+## Medical and privacy disclaimer
+
+**Dawaai Buddy is an educational hackathon prototype only.** It is not a medical device, does not verify medicine ingestion, and must not guide real medical or emergency decisions. Seek qualified medical assistance for symptoms and emergencies. Never upload real patient information, actual caregiver phone numbers or private health records to this public demonstration.
 
 ---
 
-<p align="center">
-  <b>Technology that listens. Care that connects.</b>
-  <br>
-  Made with ❤️ for accessible elderly care.
-</p>
-
-
+**Built for Build for Bharat — voice-first accessibility for everyday healthcare support.**
