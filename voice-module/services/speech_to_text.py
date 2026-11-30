@@ -24,6 +24,11 @@ def transcribe_groq(audio_bytes, language="hinglish"):
         "response_format": "json"
     }
 
+    options["language"] = LANGUAGES.get(language) or "hi"
+    lang = LANGUAGES.get(language.lower())
+    if lang:
+        options["language"] = lang
+
     result = client.audio.transcriptions.create(**options)
 
     return {
