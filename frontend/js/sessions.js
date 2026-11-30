@@ -1,4 +1,4 @@
-/* CareCall – session tabs: Patient Dashboard · Guardian Dashboard · Senior Voice · Split Demo
+﻿/* CareCall – session tabs: Patient Dashboard · Guardian Dashboard · Senior Voice · Split Demo
    Loaded after mint.js. Reuses the shared state `S` so all sessions stay in sync.
    The existing patient UI (app.js / extras.js / mint.js / style.css / mint.css) is untouched. */
 (function(){
@@ -100,7 +100,7 @@ function split(){
   ...S.calls.slice(0,4).map(c=>`<div class="ro"><span>📞 ${esc(c.it)} · ${esc(c.lang)}</span><small>${esc(c.t)}</small></div>`)].join('');
  return`<div class="sp"><div><div class="lbl">Senior’s phone</div><div class="phone"><div class="scr"><div class="notch"></div>${seniorBody(true)}</div></div></div>
  <div><div class="lbl">Guardian live view</div>
- <div class="acts"><button class="btn" onclick="simCall()">📞 Simulate call</button><button class="btn r" onclick="noAnswer()">📵 No answer</button><button class="btn g" onclick="CC.say('मुझे सीने में दर्द है')">🚨 Chest-pain scenario</button></div>
+ <div class="acts"><button class="btn" onclick="simCall()">📞 Start Voice Call</button><button class="btn r" onclick="noAnswer()">📵 No answer</button><button class="btn g" onclick="CC.say('मुझे सीने में दर्द है')">🚨 Chest-pain scenario</button></div>
  <div class="g-duo" style="margin-bottom:16px">${dosesCard()}${gaugeCard()}</div>
  <div style="margin-bottom:16px">${alertCard()}</div><div style="margin-bottom:16px">${stockCard()}</div>
  <div class="card feed"><h3>🔔 Live notifications</h3>${feed}</div></div></div>`}
@@ -166,3 +166,4 @@ addEventListener('hashchange',()=>{fromHash();render()});
 const vEl=document.getElementById('voice');if(vEl)new MutationObserver(updV).observe(vEl,{childList:true,subtree:true,characterData:true});
 fromHash();document.body.dataset.view=S.view||'patient';render();
 })();
+

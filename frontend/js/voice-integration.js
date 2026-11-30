@@ -62,7 +62,7 @@ async function liveVoiceCall() {
             );
         }
 
-        console.log("Voice API response:", data);
+        
 
         const safetyResponse = await fetch(
     "http://127.0.0.1:8000/api/voice-turn",
@@ -92,7 +92,7 @@ await syncBackendState();
 data.reply_text = safety.replyText;
 data.requires_safety_validation = false;
 
-console.log("Safety response:", safety);
+
 
 const speechResponse = await fetch(
     `${VOICE_API}/voice/speak`,
@@ -115,33 +115,9 @@ player.onended = () => URL.revokeObjectURL(speechUrl);
 
 await player.play();
 
-        const dialog = document.createElement("dialog");
+        
 
-        const heading = document.createElement("h3");
-        heading.textContent = "Voice Analysis";
-
-        const result = document.createElement("pre");
-
-        result.style.whiteSpace = "pre-wrap";
-
-        result.textContent = JSON.stringify(data, null, 2);
-
-        const close = document.createElement("button");
-
-        close.textContent = "Close";
-        close.className = "btn";
-
-        close.onclick = () => dialog.close();
-
-        dialog.onclose = () => dialog.remove();
-
-        dialog.append(heading, result, close);
-
-        document.body.append(dialog);
-
-        dialog.showModal();
-
-        toast("Voice processed and safety checked.");
+        toast("Conversation completed successfully.");
 
     } catch (error) {
 
@@ -243,4 +219,7 @@ window.confirmDose = async function(id) {
         toast(error.message);
     }
 };
+
+
+
 

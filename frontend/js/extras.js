@@ -1,4 +1,4 @@
-S.eng={dup:1,gap:4,retry:3,every:10,th:.6,esc:1,dupN:3,retN:2,askN:4};
+﻿S.eng={dup:1,gap:4,retry:3,every:10,th:.6,esc:1,dupN:3,retN:2,askN:4};
 N.splice(3,0,['analytics','📈','Adherence Analytics']);N.splice(10,0,['report','📝','Family Daily Report'],['safety','🛡','Safety & AI Engine']);
 Object.assign(T,{analytics:'Adherence Analytics',report:'Family Daily Report',safety:'Safety & AI Engine'});
 const m30=Array.from({length:30},(_,i)=>Math.round(82+9*Math.sin(i/3)+(i%4)*2)),slots=['Morning','Afternoon','Night'],hm=[[96,88,92],[94,80,90],[90,62,86],[98,85,94],[92,70,88],[95,90,60],[88,75,84]];
@@ -21,3 +21,4 @@ return`<div class="grid c4">${kpi('Duplicates blocked',e.dupN,'var(--pri)')}${kp
 <div class="grid c2"><div class="card"><h3>AI Confidence Detection</h3>${rg('th','Ask again below',.3,.9,.05,'%')}<small>Accent & code-mixing recognition: Hindi · Kannada · Telugu · Hinglish</small><h3 style="margin-top:14px">Confidence of recent calls</h3>${bars(S.calls.slice(0,6).map(c=>Math.round(c.c*100)),S.calls.slice(0,6).map((_,i)=>'#'+(i+1)),'var(--blu)')}</div>
 <div class="card"><h3>Emergency Escalation</h3>${sw('esc','Instantly notify all family on serious symptoms')}${['Chest pain / ಎದೆ ನೋವು / सीने में दर्द','Breathing difficulty / saans phoolna','Severe dizziness / fainting'].map(k=>`<div class="row"><span>${k}</span>${pill('crit','Urgent')}</div>`).join('')}<h3 style="margin:14px 0 8px">Escalation chain</h3>${['Alert highlighted on dashboard','SMS + call to primary caregiver','All family & physician notified','Ambulance 108 prompt'].map((s,i)=>`<div class="row"><span>${i+1}. ${s}</span></div>`).join('')}</div></div>`}});
 render();
+

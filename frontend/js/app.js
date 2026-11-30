@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),pct=(a,b)=>b?Math.round(a/b*100):0;
+﻿const $=s=>document.querySelector(s),pct=(a,b)=>b?Math.round(a/b*100):0;
 const S={sec:'overview',tab:'Week',fails:0,
 meds:[{id:1,n:'Metformin',d:'500 mg',t:'08:00',slot:'Morning',f:'Twice daily',st:'taken',at:'08:04',stock:24,pd:2,exp:'2027-02-10',ad:94},
 {id:2,n:'Amlodipine',d:'5 mg',t:'09:00',slot:'Morning',f:'Daily',st:'taken',at:'09:12',stock:6,pd:1,exp:'2026-12-20',ad:88},
@@ -37,7 +37,7 @@ tracker:()=>`<div class="grid c2"><div class="card"><h3>Today's doses</h3><table
 <div class="grid c2"><div class="card"><h3>Medicine-wise adherence</h3>${S.meds.map(m=>`<div class="row"><span style="width:110px">${m.n}</span><div style="flex:1">${bar(m.ad)}</div><b>${m.ad}%</b></div>`).join('')}</div>
 <div class="card"><h3>Missed-dose tracking</h3>${S.meds.filter(m=>m.st=='missed').map(m=>`<div class="alert"><div><b>${m.n}</b> missed at ${m.t}</div></div>`).join('')||'<small>No missed doses today.</small>'}<h3 style="margin-top:10px">Missed doses this week</h3>${bars([1,0,2,0,1,0,1],days,'var(--red)',3)}</div></div>`,
 calls:()=>{const ok=S.calls.filter(c=>c.ok).length;return`<div class="grid c4">${kpi('Total calls',S.calls.length)}${kpi('Success rate',pct(ok,S.calls.length)+'%','var(--pri)')}${kpi('Retry streak',S.fails+'/'+S.eng.retry,S.fails?'var(--amb)':'')}${kpi('Avg confidence',Math.round(S.calls.filter(c=>c.ok).reduce((a,c)=>a+c.c,0)/Math.max(ok,1)*100)+'%')}</div>
-<div style="display:flex;gap:10px;margin-bottom:14px"><button class="btn" onclick="simCall()">📞 Simulate call</button><button class="btn r" onclick="noAnswer()">📵 Simulate no answer</button></div>
+<div style="display:flex;gap:10px;margin-bottom:14px"><button class="btn" onclick="simCall()">📞 Start Voice Call</button><button class="btn r" onclick="noAnswer()">📵 Simulate no answer</button></div>
 <div class="grid c2"><div class="card"><h3>Intent distribution</h3>${['TAKEN','NOT TAKEN','UNSURE','SYMPTOM','UNCLEAR'].map(i=>{const n=S.calls.filter(c=>c.it==i).length;return`<div class="row"><span style="width:90px">${i}</span><div style="flex:1">${bar(pct(n,S.calls.length))}</div><b>${n}</b></div>`}).join('')}<small>Languages: Hindi · Kannada · Telugu · Hinglish</small></div>
 <div class="card"><h3>Calls per language</h3>${bars(['Hindi','Kannada','Telugu','Hinglish'].map(l=>S.calls.filter(c=>c.lang==l).length),['Hindi','Kannada','Telugu','Hinglish'],'var(--blu)',4)}</div></div>
 <div class="card"><h3>Call history</h3>${S.calls.map(c=>`<div class="row"><div><b>${c.t}</b> ${pill(c.ok?'ok':'crit',c.ok?'Success':'Failed')} ${pill(c.it=='SYMPTOM'?'crit':c.it=='TAKEN'?'taken':'warn',c.it)}<div class="bub">“${c.tx}” <small>· ${c.lang} · confidence ${Math.round(c.c*100)}%</small></div></div><small>⏱ ${c.dur}</small></div>`).join('')}</div>`},
@@ -86,3 +86,4 @@ if(it=='SYMPTOM'){S.alerts.unshift({id:Date.now(),sv:'crit',m:'🚨 Urgent sympt
 if(it=='NOT TAKEN')toast('Family notified: dose not taken');voice('Waiting');render()},4000)}
 function noAnswer(){S.fails++;S.calls.unshift({t:'Just now',tx:'—',lang:'—',it:'UNCLEAR',c:0,dur:'0:00',ok:0});toast('No answer – retry '+S.fails+'/'+S.eng.retry);if(S.fails>=S.eng.retry){S.alerts.unshift({id:Date.now(),sv:'crit',m:'Senior unreachable after 3 attempts',w:'Just now',ack:0});S.fails=0;toast('🚨 Family alerted: senior unreachable')}render()}
 $('#date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});render();
+
