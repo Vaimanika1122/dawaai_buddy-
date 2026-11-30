@@ -110,7 +110,7 @@ data.requires_safety_validation = false;
 try {
     const speechResponse = await timedFetch(`${VOICE_API}/voice/speak`, {
         method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({text: safety.replyText})
+        body: JSON.stringify({text: safety.replyText, language: safety.replyLanguage || "english"})
     });
     if (!speechResponse.ok) throw new Error("Speech unavailable");
     const speechUrl = URL.createObjectURL(await speechResponse.blob());
@@ -120,7 +120,7 @@ try {
 } catch (e) {
     if ("speechSynthesis" in window) {
         const utterance = new SpeechSynthesisUtterance(safety.replyText);
-        utterance.lang = "en-IN";
+        utterance.lang = ({hindi:"hi-IN", telugu:"te-IN", kannada:"kn-IN"})[safety.replyLanguage] || "en-IN";
         speechSynthesis.speak(utterance);
     }
     toast(safety.replyText);
