@@ -25,7 +25,7 @@ Instead of navigating complex interfaces, users can communicate naturally throug
 | Feature | Description |
 |---|---|
 | Voice Assistant | Natural voice-based interaction |
-| Multilingual Recognition | English, Hindi, Hinglish, Kannada and Telugu input support |
+| Multilingual Recognition | English, Hindi, Hinglish and Telugu basic tests; Kannada not yet verified |
 | AI Intent Detection | Understands medication-related responses |
 | Dose Safety Engine | Requires explicit dose confirmation |
 | Duplicate Dose Protection | Prevents duplicate confirmation of a recorded demo dose |
@@ -102,10 +102,12 @@ flowchart TD
 ```text
 dawaai_buddy-/
 |
-|-- index.html
-|-- app.js
-|-- style.css
-|-- voice-integration.js
+|-- frontend/
+|   |-- index.html
+|   |-- css/
+|   |-- js/
+|   |-- img/
+|   |-- Dockerfile
 |
 |-- backend/
 |   |-- server.js
@@ -121,7 +123,7 @@ dawaai_buddy-/
 |   |-- .env.example
 |   |-- Dockerfile
 |
-|-- Dockerfile.frontend
+
 |-- docker-compose.yml
 |-- README.md
 ```
@@ -132,7 +134,7 @@ dawaai_buddy-/
 
 - Git
 - Docker Desktop
-- Groq API key
+- Groq API key (optional for startup; required for live AI voice processing)
 - Internet connection
 - Microphone-enabled browser
 
@@ -143,7 +145,9 @@ git clone -b integration https://github.com/Vaimanika1122/dawaai_buddy-.git
 cd dawaai_buddy-
 ```
 
-### 2. Configure environment variables
+### 2. Optional: Configure environment variables
+
+The application starts without an .env file or API keys. Evaluators may skip this step. Live AI voice processing requires a valid Groq API key.
 
 For Windows PowerShell:
 
@@ -261,3 +265,4 @@ Dawaai Buddy is an educational hackathon prototype and is not a substitute for p
   <br>
   Made with ❤️ for accessible elderly care.
 </p>
+
