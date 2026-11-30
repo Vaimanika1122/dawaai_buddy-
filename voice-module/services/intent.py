@@ -42,7 +42,7 @@ def parse_intent(transcript, language="hinglish", medicines=None):
     if not transcript.strip():
         return fallback
 
-    client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+    client = Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=20.0, max_retries=0)
 
     system_prompt = """
 You are a multilingual medication conversation parser.
@@ -66,6 +66,7 @@ Rules:
 - Include medicines in medicines_not_taken only when explicitly confirmed as not taken.
 - Unmentioned medicines must remain unknown.
 - Never classify remaining scheduled medicines as not taken automatically.
+- Recognize supplied aliases across scripts and minor transcription spelling errors only when the match is unambiguous.
 - If a medicine name is ambiguous, ask for clarification instead of guessing.
 - If the patient explicitly confirms taking all scheduled medicines, return TAKEN.
 - If the patient confirms taking some medicines but the status of others is unknown, return PARTIAL.
