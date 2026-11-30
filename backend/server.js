@@ -500,6 +500,10 @@ app.post("/api/voice-turn", (req, res) => {
   const replyLanguage = requested === "hinglish" ? "hindi" : (Object.hasOwn(localized, requested) ? requested : "english");
   const replyIndex = ({SYMPTOM:1, UNSURE:2, REFUSED:3, NOT_TAKEN:4, TAKEN:5, PARTIAL:5})[intent] || 0;
   if (localized[replyLanguage]) replyText = localized[replyLanguage][replyIndex];
+  if (["TAKEN", "PARTIAL"].includes(intent) && targets.length && targets.every(m => m.status === "TAKEN")) {
+    replyText = ({hindi:"यह खुराक पहले ही दर्ज है। दूसरी खुराक लेने से पहले अपने देखभालकर्ता से पूछें।",telugu:"ఈ మోతాదు ఇప్పటికే నమోదు అయింది. మరో మోతాదు తీసుకునే ముందు మీ సంరక్షకుడిని అడగండి.",kannada:"ಈ ಡೋಸ್ ಈಗಾಗಲೇ ದಾಖಲಾಗಿದೆ. ಮತ್ತೊಂದು ಡೋಸ್ ತೆಗೆದುಕೊಳ್ಳುವ ಮೊದಲು ಆರೈಕೆದಾರರನ್ನು ಕೇಳಿ."})[replyLanguage] || "This dose is already recorded. Please check with your caregiver before taking another dose.";
+    guardrailAction = "Duplicate dose precaution";
+  }
 
   state.telemetry = {
     lastTranscript: String(body.transcript || ""),
