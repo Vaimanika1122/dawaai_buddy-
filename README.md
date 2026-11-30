@@ -70,7 +70,7 @@ The current `STT_PROVIDER` is `groq`. `WISPR_API_KEY` is a placeholder for **fut
 2. **Transcribe:** A Python FastAPI service submits audio to Groq Whisper Large V3.
 3. **Interpret:** A Groq-hosted language model classifies the utterance into one of six intents.
 4. **Apply guardrails:** A separate Node.js safety backend determines the permitted response. An AI interpretation alone never records a taken dose.
-5. **Respond:** The browser plays an English safety-approved response using Edge neural text-to-speech.
+5. **Respond:** The browser plays a safety-approved response in the selected supported language using Edge neural text-to-speech.
 6. **Review:** A caregiver-oriented dashboard shows the demo medication state and symptom alerts.
 
 ### Supported intent labels
@@ -86,7 +86,7 @@ The current `STT_PROVIDER` is `groq`. `WISPR_API_KEY` is a placeholder for **fut
 
 **Safety behavior:** A `TAKEN` or `PARTIAL` classification requests explicit confirmation through the medication tracker; it does not mark a dose as taken by itself. Repeating confirmation for the same demo dose does not repeatedly reduce stock. `UNSURE` advises checking with a caregiver before another dose. A symptom report creates a dashboard alert; it is **not** a real emergency notification.
 
-Speech understanding has been exercised with English, Hindi/Hinglish and some Telugu; Kannada and broader multilingual accuracy are **not fully validated**. Automatic detection may mis-transcribe medicine names or choose the wrong script. The final spoken safety responses are currently in English.
+Speech understanding has been exercised with English, Hindi/Hinglish and some Telugu; Kannada and broader multilingual accuracy are **not fully validated**. Automatic detection may mis-transcribe medicine names or choose the wrong script. Fixed safety response templates are implemented for English, Hindi (including Hinglish selection), Telugu and Kannada. Neural speech uses corresponding voices with browser speech fallback. Multilingual audio and translation accuracy still require validation.
 
 ## Architecture
 
@@ -141,6 +141,8 @@ dawaai_buddy-/
 └── README.md
 ```
 
+Emergency symptom phrases are additionally checked independently of the language model before intent classification. This is a conservative prototype safeguard, not a guarantee of emergency detection; transcription errors can still cause missed symptoms.
+
 ## Demo walkthrough
 
 Use fictional data only. Start at http://localhost:5500 after Docker setup.
@@ -188,7 +190,7 @@ The frontend and backend endpoints have responded publicly, but the cloud voice 
 | --- | --- | --- |
 | Groq Whisper Large V3 | Speech-to-text | Requires API key, connectivity, quota; medical names can be mistranscribed |
 | Groq-hosted LLM | Intent classification | Model may misclassify; outputs require independent safety handling |
-| Edge neural TTS | Spoken safety response | External network service; currently English only |
+| Edge neural TTS | Spoken safety response | External network service; multilingual voices implemented, runtime validation pending |
 | Railway | Optional cloud hosting | Availability, networking, quotas and possible billing |
 | Docker / Nginx / Node / FastAPI | Local app and API delivery | Requires Docker and a supported local machine |
 
@@ -202,7 +204,7 @@ This prototype contains **in-memory**, non-persistent medication data. It has **
 
 **Possible distribution:** family caregiver referral, senior communities, local pharmacies and elder-care providers. A low-cost subscription or institutional licensing could be explored only after real validation. No adoption, market share, paid customers or clinical effectiveness is claimed.
 
-**Roadmap:** improve Indian-language speech and replies; integrate Wispr when available; harden safety and confirmatory workflows; add secure user accounts, persistent schedules and authorized caregiver notifications; clinically validate before healthcare use.
+**Roadmap:** validate and improve Indian-language speech and replies; integrate Wispr when available; harden safety and confirmatory workflows; add secure user accounts, persistent schedules and authorized caregiver notifications; clinically validate before healthcare use.
 
 ## Team
 
