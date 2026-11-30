@@ -1,5 +1,4 @@
 FROM nginx:alpine
-COPY *.html *.css *.js /usr/share/nginx/html/
-COPY img/ /usr/share/nginx/html/img/
+COPY frontend/ /usr/share/nginx/html/
 COPY voice-module/static/ /usr/share/nginx/html/voice-module/static/
 EXPOSE 80

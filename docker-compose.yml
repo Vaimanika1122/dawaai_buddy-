@@ -2,7 +2,7 @@ services:
   frontend:
     build:
       context: .
-      dockerfile: Dockerfile.frontend
+      dockerfile: frontend/Dockerfile
     ports:
       - "127.0.0.1:5500:80"
     depends_on:
@@ -20,4 +20,5 @@ services:
       - ./voice-module/.env
     ports:
       - "127.0.0.1:8002:8001"
+
 
