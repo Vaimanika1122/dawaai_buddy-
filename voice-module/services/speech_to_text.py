@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from dotenv import load_dotenv
 from groq import Groq
@@ -25,10 +26,22 @@ def transcribe_groq(audio_bytes, language="hinglish"):
     }
 
 
+    # Explicit language selection is a reliable override for short utterances.
+    if LANGUAGES.get(language):
+        options["language"] = LANGUAGES[language]
     result = client.audio.transcriptions.create(**options)
 
     detected = str(getattr(result, "language", "") or "").lower()
     detected = {"en":"english","hi":"hindi","te":"telugu","kn":"kannada","ur":"hindi","urdu":"hindi"}.get(detected, detected)
+    transcript = result.text.strip()
+    if LANGUAGES.get(language):
+        detected = language
+    elif re.search(r"[\u0c00-\u0c7f]", transcript):
+        detected = "telugu"
+    elif re.search(r"[\u0c80-\u0cff]", transcript):
+        detected = "kannada"
+    elif re.search(r"[\u0900-\u097f]", transcript):
+        detected = "hindi"
     if detected not in {"english","hindi","telugu","kannada"}:
         detected = language
     return {
