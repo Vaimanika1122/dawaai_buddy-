@@ -21,16 +21,18 @@ def transcribe_groq(audio_bytes, language="hinglish"):
         "file": ("recording.wav", audio_bytes),
         "model": "whisper-large-v3",
         "temperature": 0,
-        "response_format": "json"
+        "response_format": "verbose_json"
     }
 
-    lang = LANGUAGES.get(language.lower())
-    if lang:
-        options["language"] = lang
 
     result = client.audio.transcriptions.create(**options)
 
+    detected = str(getattr(result, "language", "") or "").lower()
+    detected = {"en":"english","hi":"hindi","te":"telugu","kn":"kannada","ur":"hindi","urdu":"hindi"}.get(detected, detected)
+    if detected not in {"english","hindi","telugu","kannada"}:
+        detected = language
     return {
+        "detected_language": detected,
         "transcript": result.text.strip(),
         "provider": "groq",
         "confidence": None
