@@ -1,6 +1,18 @@
 ﻿const liveRecorder = new VoiceRecorder();
 
-const VOICE_API = "http://127.0.0.1:8002";
+const localVoice = ["localhost", "127.0.0.1"].includes(location.hostname);
+const VOICE_API = localVoice ? "http://127.0.0.1:8002" : location.origin;
+const BACKEND_API = localVoice ? "http://127.0.0.1:8000" : location.origin;
+function timedFetch(url, options = {}) {
+    return fetch(url, {...options, signal: AbortSignal.timeout(45000)});
+}
+function scheduleTime(value) {
+    const match = String(value || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (!match) return "";
+    let h = Number(match[1]);
+    if (match[3]) h = h % 12 + (match[3].toUpperCase() === "PM" ? 12 : 0);
+    return String(h).padStart(2,"0") + ":" + match[2];
+}
 
 let callState = "idle";
 
@@ -36,10 +48,10 @@ async function liveVoiceCall() {
 
         const medicines = S.meds.map(m => ({
             name: m.n,
-            aliases: []
+            aliases: /^metformin\b/i.test(m.n) ? ["sugar ki goli", "diabetes tablet", "metamorphin", "शुगर की गोली"] : /^amlodipine\b/i.test(m.n) ? ["BP ki goli", "blood pressure tablet", "बीपी की गोली"] : []
         }));
 
-        const response = await fetch(
+        const response = await timedFetch(
             `${VOICE_API}/voice/process`,
             {
                 method: "POST",
@@ -64,8 +76,8 @@ async function liveVoiceCall() {
 
         
 
-        const safetyResponse = await fetch(
-    "http://127.0.0.1:8000/api/voice-turn",
+        const safetyResponse = await timedFetch(
+    `${BACKEND_API}/api/voice-turn`,
     {
         method: "POST",
         headers: {
@@ -77,7 +89,7 @@ async function liveVoiceCall() {
             confidence: null,
             languageMix: selectedLanguage,
             symptomText: (data.symptoms || []).join(", "),
-            matchedMedicineIds: []
+            matchedMedicineIds: S.meds.filter(m => (data.medicines_taken || []).includes(m.n)).map(m => m.backendId)
         })
     }
 );
@@ -87,33 +99,31 @@ if (!safetyResponse.ok) {
 }
 
 const safety = await safetyResponse.json();
-await syncBackendState();
+await syncBackendState().catch(console.error);
 
 data.reply_text = safety.replyText;
 data.requires_safety_validation = false;
 
 
 
-const speechResponse = await fetch(
-    `${VOICE_API}/voice/speak`,
-    {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
+try {
+    const speechResponse = await timedFetch(`${VOICE_API}/voice/speak`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify({text: safety.replyText})
+    });
+    if (!speechResponse.ok) throw new Error("Speech unavailable");
+    const speechUrl = URL.createObjectURL(await speechResponse.blob());
+    const player = new Audio(speechUrl);
+    player.onended = player.onerror = () => URL.revokeObjectURL(speechUrl);
+    try { await player.play(); } catch (e) { URL.revokeObjectURL(speechUrl); throw e; }
+} catch (e) {
+    if ("speechSynthesis" in window) {
+        const utterance = new SpeechSynthesisUtterance(safety.replyText);
+        utterance.lang = "en-IN";
+        speechSynthesis.speak(utterance);
     }
-);
-
-if (!speechResponse.ok) {
-    throw new Error("Voice playback failed");
+    toast(safety.replyText);
 }
-
-const speechBlob = await speechResponse.blob();
-const speechUrl = URL.createObjectURL(speechBlob);
-const player = new Audio(speechUrl);
-
-player.onended = () => URL.revokeObjectURL(speechUrl);
-
-await player.play();
 
         
 
@@ -140,8 +150,8 @@ window.simCall = liveVoiceCall;
 
 
 async function syncBackendState() {
-    const response = await fetch(
-        "http://127.0.0.1:8000/api/state"
+    const response = await timedFetch(
+        `${BACKEND_API}/api/state`
     );
 
     if (!response.ok) {
@@ -155,7 +165,7 @@ async function syncBackendState() {
         backendId: m.id,
         n: m.name,
         d: "",
-        t: m.slot,
+        t: scheduleTime(m.slot),
         slot: "Morning",
         f: m.mealRule,
         st: m.status.toLowerCase(),
@@ -191,8 +201,8 @@ window.confirmDose = async function(id) {
     }
 
     try {
-        const response = await fetch(
-            "http://127.0.0.1:8000/api/confirm-dose",
+        const response = await timedFetch(
+            `${BACKEND_API}/api/confirm-dose`,
             {
                 method: "POST",
                 headers: {
