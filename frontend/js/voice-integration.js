@@ -18,12 +18,13 @@ let callState = "idle";
 
 async function liveVoiceCall() {
 
-    if (callState === "processing") return;
+    if (callState === "processing" || callState === "starting") return;
 
     try {
 
         if (callState === "idle") {
 
+            callState = "starting";
             stopSpeaking();
 
             await liveRecorder.start();
@@ -127,13 +128,13 @@ try {
 
         
 
-        toast("Conversation completed successfully.");
+        toast(safety.replyText);
 
     } catch (error) {
 
         console.error(error);
 
-        toast("Voice error: " + error.message);
+        toast(error.name === "TimeoutError" ? "Voice service timed out. Please retry." : "Voice error: " + error.message);
 
     } finally {
 
