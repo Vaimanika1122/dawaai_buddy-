@@ -1,5 +1,6 @@
 import os
 import json
+import re
 from pathlib import Path
 from dotenv import load_dotenv
 from groq import Groq
@@ -41,6 +42,19 @@ def parse_intent(transcript, language="hinglish", medicines=None):
 
     if not transcript.strip():
         return fallback
+
+    # Conservative symptom override, independent of the language model.
+    # A mention may be negated or historical; request review rather than diagnose.
+    urgent_patterns = {
+        "chest pain": r"\b(?:chest\s*(?:pain|hurts|ache|pressure|tightness)|pain\s+in\s+(?:my\s+|the\s+)?chest|seene\s+(?:mein|me)\s+dard|sine\s+me\s+dard)\b|सीने में दर्द|छाती में दर्द|سینے میں درد|ఛాతీ నొప్పి|ఛాతిలో నొప్పి|ಎದೆ ನೋವು",
+        "breathing difficulty": r"\b(?:difficulty breathing|shortness of breath|can.t breathe|trouble breathing|saans lene mein dikkat)\b|सांस लेने में तकलीफ|శ్వాస తీసుకోవడంలో ఇబ్బంది|ಉಸಿರಾಟದ ತೊಂದರೆ",
+        "fainting": r"\b(?:fainted|fainting|passed out|behosh)\b|बेहोश|మూర్ఛ|ಮೂರ್ಛೆ"
+    }
+    symptoms = [name for name, pattern in urgent_patterns.items()
+                if re.search(pattern, transcript, re.IGNORECASE)]
+    if symptoms:
+        return {**fallback, "intent": "SYMPTOM", "symptoms": symptoms}
+
 
     client = Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=20.0, max_retries=0)
 
