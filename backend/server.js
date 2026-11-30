@@ -15,7 +15,7 @@ function createSeedState() {
       name: "Amma",
       language: "Hindi",
       caregiverName: "Karthik",
-      caregiverPhone: "+91-9876543210",
+      caregiverPhone: "+91 XXXXX XXXXX",
       cognitiveCareMode: false,
     },
     medicines: [
