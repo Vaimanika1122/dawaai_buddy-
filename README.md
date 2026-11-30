@@ -266,3 +266,4 @@ Dawaai Buddy is an educational hackathon prototype and is not a substitute for p
   Made with ❤️ for accessible elderly care.
 </p>
 
+
