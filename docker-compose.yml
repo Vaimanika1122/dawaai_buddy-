@@ -1,4 +1,4 @@
-services:
+﻿services:
   frontend:
     build:
       context: .
@@ -17,8 +17,10 @@ services:
   voice:
     build: ./voice-module
     env_file:
-      - ./voice-module/.env
+      - path: ./voice-module/.env
+        required: false
     ports:
       - "127.0.0.1:8002:8001"
+
 
 
