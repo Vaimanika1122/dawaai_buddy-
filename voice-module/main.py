@@ -154,3 +154,28 @@ def process_text(request: TextRequest):
         **result,
         "requires_safety_validation": True
     }
+import edge_tts
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+class TTSRequest(BaseModel):
+    text: str
+
+@app.post("/voice/speak")
+async def speak(request: TTSRequest):
+    communicate = edge_tts.Communicate(
+        request.text,
+        "en-IN-NeerjaNeural",
+        rate="-10%"
+    )
+
+    audio = bytearray()
+
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+
+    return Response(
+        content=bytes(audio),
+        media_type="audio/mpeg"
+    )

@@ -1,4 +1,4 @@
-const express = require("express");
+﻿const express = require("express");
 const cors = require("cors");
 
 const PORT = 8000;
@@ -65,7 +65,7 @@ function formatCurrentTime() {
   return new Date().toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
+    hour12: true, timeZone: "Asia/Kolkata",
   });
 }
 
@@ -325,7 +325,7 @@ function processVoiceTurn({
     guardrailAction = "Refusal Logged + Side-Effect Check";
     pushAlert({
       severity: "WARNING",
-      title: "Refused dose — check for side effects",
+      title: "Refused dose â€” check for side effects",
       message: `${patientName} refused dose (${targets.map((m) => m.name).join(", ") || "Morning slot"}). Transcript: "${transcript}"`,
     });
     replyText = `Koi baat nahi ${patientName}, kya is goli se pet dard ya chakkar jaisi koi takleef hoti hai?`;
@@ -432,10 +432,56 @@ app.post("/api/onboard", (req, res) => {
   res.json(getPublicState());
 });
 
-// 3. POST /api/voice-turn
 app.post("/api/voice-turn", (req, res) => {
-  const result = processVoiceTurn(req.body || {});
-  res.json(result);
+  const body = req.body || {};
+  const intent = String(body.intent || "UNCLEAR").toUpperCase();
+  const ids = Array.isArray(body.matchedMedicineIds)
+    ? body.matchedMedicineIds : [];
+
+  const targets = state.medicines.filter(m => ids.includes(m.id));
+
+  let replyText = "Please clarify which medicine you mean.";
+  let guardrailAction = "Clarification required";
+
+  if (intent === "SYMPTOM") {
+    pushAlert({
+      severity: "URGENT",
+      title: "Symptom reported",
+      message: String(body.symptomText || "Symptom requires review")
+    });
+
+    replyText = "Please seek medical help. If you have chest pain, difficulty breathing or fainting, call emergency services immediately.";
+    guardrailAction = "Dashboard alert created";
+
+  } else if (intent === "UNSURE") {
+    replyText = "Please check with your caregiver before taking another dose.";
+    guardrailAction = "Duplicate dose precaution";
+
+  } else if (intent === "REFUSED") {
+    replyText = "Your concern has been noted. Please discuss it with your caregiver or doctor.";
+    guardrailAction = "Refusal reported";
+
+  } else if (intent === "NOT_TAKEN") {
+    replyText = "Thank you for telling me. Please check your prescribed schedule with your caregiver.";
+    guardrailAction = "Not taken reported";
+
+  } else if (["TAKEN", "PARTIAL"].includes(intent)) {
+    replyText = "Please confirm the specific scheduled dose using the medication tracker.";
+    guardrailAction = "Manual dose confirmation required";
+  }
+
+  state.telemetry = {
+    lastTranscript: String(body.transcript || ""),
+    confidence: null,
+    languageMix: body.languageMix || "Unknown",
+    detectedIntent: intent,
+    guardrailAction
+  };
+
+  res.json({
+    replyText,
+    state: getPublicState()
+  });
 });
 
 // 4. POST /api/verify-strip
@@ -572,3 +618,40 @@ app.post("/api/simulate-step", (req, res) => {
 app.listen(PORT, HOST, () => {
   console.log(`Dawaai-Buddy backend listening on http://${HOST}:${PORT}`);
 });
+
+app.post("/api/confirm-dose", (req, res) => {
+    const { medicineId, confirmed } = req.body || {};
+
+    const med = state.medicines.find(
+        m => m.id === medicineId
+    );
+
+    if (!med || confirmed !== true) {
+        return res.status(400).json({
+            error: "Explicit confirmation required"
+        });
+    }
+
+    if (med.status === "TAKEN") {
+        return res.json({
+            duplicate: true,
+            replyText: "This dose is already recorded.",
+            state: getPublicState()
+        });
+    }
+
+    med.status = "TAKEN";
+    med.takenAt = formatCurrentTime();
+    med.verificationBadge = "Self-Reported";
+    med.stock = Math.max(0, med.stock - 1);
+
+    recomputeRefillWarnings();
+
+    res.json({
+        duplicate: false,
+        replyText: "Your reported dose has been recorded.",
+        state: getPublicState()
+    });
+});
+
+
