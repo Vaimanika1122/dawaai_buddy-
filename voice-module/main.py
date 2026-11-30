@@ -166,12 +166,13 @@ from pydantic import BaseModel
 
 class TTSRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
+    language: Language = "english"
 
 @app.post("/voice/speak")
 async def speak(request: TTSRequest):
     communicate = edge_tts.Communicate(
         request.text,
-        "en-IN-NeerjaNeural",
+        {"hindi": "hi-IN-SwaraNeural", "hinglish": "hi-IN-SwaraNeural", "telugu": "te-IN-ShrutiNeural", "kannada": "kn-IN-SapnaNeural"}.get(request.language, "en-IN-NeerjaNeural"),
         rate="-10%"
     )
 
