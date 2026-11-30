@@ -119,13 +119,14 @@ def process_voice(request: VoiceRequest):
 
         result = parse_intent(
             transcript,
-            request.language,
+            speech.get("detected_language", request.language),
             medicines
         )
 
         return {
             "transcript": transcript,
             "provider": speech["provider"],
+            "detected_language": speech.get("detected_language", request.language),
             **result,
             "requires_safety_validation": True
         }
