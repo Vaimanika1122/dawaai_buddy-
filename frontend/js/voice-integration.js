@@ -88,7 +88,7 @@ async function liveVoiceCall() {
             transcript: data.transcript,
             intent: data.intent,
             confidence: null,
-            languageMix: selectedLanguage,
+            languageMix: data.detected_language || selectedLanguage,
             symptomText: (data.symptoms || []).join(", "),
             matchedMedicineIds: S.meds.filter(m => (data.medicines_taken || []).includes(m.n)).map(m => m.backendId)
         })
