@@ -15,7 +15,7 @@ LANGUAGES = {
 
 
 def transcribe_groq(audio_bytes, language="hinglish"):
-    client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+    client = Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=20.0, max_retries=0)
 
     options = {
         "file": ("recording.wav", audio_bytes),
@@ -24,7 +24,6 @@ def transcribe_groq(audio_bytes, language="hinglish"):
         "response_format": "json"
     }
 
-    options["language"] = LANGUAGES.get(language) or "hi"
     lang = LANGUAGES.get(language.lower())
     if lang:
         options["language"] = lang
