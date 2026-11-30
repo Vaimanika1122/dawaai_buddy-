@@ -159,12 +159,13 @@ def process_text(request: TextRequest):
         **result,
         "requires_safety_validation": True
     }
+import asyncio
 import edge_tts
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 class TTSRequest(BaseModel):
-    text: str
+    text: str = Field(min_length=1, max_length=1000)
 
 @app.post("/voice/speak")
 async def speak(request: TTSRequest):
@@ -176,9 +177,16 @@ async def speak(request: TTSRequest):
 
     audio = bytearray()
 
-    async for chunk in communicate.stream():
-        if chunk["type"] == "audio":
-            audio.extend(chunk["data"])
+    async def collect():
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio.extend(chunk["data"])
+    try:
+        await asyncio.wait_for(collect(), timeout=12)
+        if not audio:
+            raise ValueError("Empty audio")
+    except Exception:
+        raise HTTPException(status_code=502, detail="Speech playback unavailable")
 
     return Response(
         content=bytes(audio),
