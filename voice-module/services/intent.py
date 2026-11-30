@@ -165,4 +165,4 @@ Return only a JSON object with these fields:
 
     except Exception as e:
         print("Intent parsing failed:", type(e).__name__)
-        return fallback
+        raise RuntimeError("Intent provider unavailable") from e
