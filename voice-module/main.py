@@ -1,3 +1,4 @@
+﻿import os
 import base64
 import binascii
 import io
@@ -73,6 +74,8 @@ def health():
 
 @app.post("/voice/process")
 def process_voice(request: VoiceRequest):
+    if not os.getenv('GROQ_API_KEY'):
+        raise HTTPException(status_code=503, detail='Groq API key not set. Configure voice-module/.env to enable live voice processing.')
 
     try:
         audio_bytes = base64.b64decode(
@@ -136,6 +139,8 @@ def process_voice(request: VoiceRequest):
 
 @app.post("/voice/intent")
 def process_text(request: TextRequest):
+    if not os.getenv('GROQ_API_KEY'):
+        raise HTTPException(status_code=503, detail='Groq API key not set.')
 
     medicines = (
         [m.model_dump() for m in request.medicines]
@@ -179,3 +184,4 @@ async def speak(request: TTSRequest):
         content=bytes(audio),
         media_type="audio/mpeg"
     )
+
