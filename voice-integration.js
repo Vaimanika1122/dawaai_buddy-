@@ -1,6 +1,6 @@
-const liveRecorder = new VoiceRecorder();
+﻿const liveRecorder = new VoiceRecorder();
 
-const VOICE_API = "http://127.0.0.1:8001";
+const VOICE_API = "http://127.0.0.1:8002";
 
 let callState = "idle";
 

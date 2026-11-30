@@ -1,0 +1,23 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:5500:80"
+    depends_on:
+      - backend
+      - voice
+
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  voice:
+    build: ./voice-module
+    env_file:
+      - ./voice-module/.env
+    ports:
+      - "127.0.0.1:8002:8001"
+
