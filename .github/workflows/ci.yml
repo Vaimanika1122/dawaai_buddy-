@@ -1,8 +1,19 @@
-name: Prototype checks
-on: [push, pull_request]
+name: Portfolio checks
+on:
+  push:
+    branches: [portfolio-hardening]
+  pull_request:
+    branches: [integration]
+
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GROQ_API_KEY: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -11,8 +22,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: pip install groq python-dotenv
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --prefix backend
+      - run: pip install -r voice-module/requirements.txt
+      - run: npm test --prefix backend
       - run: python -m unittest discover -s tests -v
         working-directory: voice-module
-      - run: node --check backend/server.js
-      - run: find frontend/js -name '*.js' -exec node --check {} \;
+      - run: node --check frontend/js/app.js && node --check voice-module/static/recorder.js
+      - run: npx playwright install --with-deps chromium
+        working-directory: backend
+      - name: Browser integration
+        run: |
+          (cd voice-module && exec python -m uvicorn main:app --port 18701) &
+          voice_pid=$!
+          trap 'kill "$voice_pid"' EXIT
+          curl --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:18701/health
+          DAWAAI_TEST_VOICE_URL=http://127.0.0.1:18701 npm run test:e2e --prefix backend

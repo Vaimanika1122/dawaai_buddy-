@@ -1,20 +1,68 @@
-﻿<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dawaai Buddy – Senior Medication Care Dashboard</title>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/mint.css"><link rel="stylesheet" href="css/sessions.css"></head><body>
-<aside id="side"><div class="logo"><span>✚</span>Dawaai Buddy</div><nav id="nav"></nav><div class="me"><b>Family view</b><small>Anita (Daughter) · Primary caregiver</small></div></aside>
-<main><header><div><h1 id="title"></h1><small id="date"></small></div>
-<div class="hr"><div id="voice" class="voice"><i></i><span>Waiting</span></div><button class="btn" onclick="simCall()">📞 Start Voice Call</button></div></header>
-<section id="view"></section></main><div id="toast"></div>
-<script src="js/app.js"></script>
-<script src="js/extras.js"></script>
-<script src="js/mint.js"></script>
-<script src="js/sessions.js"></script>
-
-<script src="voice-module/static/recorder.js"></script>
-<script src="voice-module/static/tts.js"></script>
-<script src="js/voice-integration.js"></script>
-
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dawaai Buddy</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/portfolio.css">
+  <script defer src="/recorder.js"></script>
+  <script defer src="/js/app.js"></script>
+</head>
+<body>
+  <aside>
+    <div class="logo"><span aria-hidden="true">✚</span>Dawaai Buddy</div>
+    <div class="me" id="role">Fictional patient demo</div>
+  </aside>
+  <main>
+    <header>
+      <div><h1>Dawaai Buddy</h1><p>Medication tracker and voice check-in</p></div>
+      <button type="button" class="btn g" id="sign-out" hidden>Sign out</button>
+    </header>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <form class="card form" id="sign-in">
+      <h2>Open your demo workspace</h2>
+      <label for="key">Patient or caregiver access key</label>
+      <input type="password" required id="key" autocomplete="off" spellcheck="false">
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+    <div id="workspace" hidden>
+      <section class="card hero" aria-labelledby="patient">
+        <div><h2 id="patient"></h2><small id="daily-summary"></small></div>
+        <button type="button" id="refresh" class="btn">Refresh dashboard</button>
+      </section>
+      <div class="workspace-grid">
+        <section class="card" aria-labelledby="doses-title">
+          <h2 id="doses-title">Scheduled doses</h2>
+          <div id="doses"></div>
+        </section>
+        <section class="card form" aria-labelledby="voice-title" id="voice-panel">
+          <h2 id="voice-title">Voice check-in</h2>
+          <label for="language">Spoken language</label>
+          <select id="language">
+            <option value="hinglish">Auto / Hinglish</option>
+            <option value="english">English</option>
+            <option value="hindi">Hindi</option>
+            <option value="kannada">Kannada</option>
+            <option value="telugu">Telugu</option>
+          </select>
+          <button type="button" class="btn" id="record">Start recording</button>
+          <form class="form" id="text-turn">
+            <label for="transcript">Or type what you would say</label>
+            <textarea id="transcript" required maxlength="2000" rows="3"></textarea>
+            <button type="submit" class="btn g" id="send">Send text</button>
+          </form>
+          <p id="heard"></p>
+          <p id="reply" aria-live="polite"></p>
+          <button type="button" class="btn g" id="read-reply" hidden>Read reply aloud</button>
+        </section>
+        <section class="card" aria-labelledby="events-title">
+          <h2 id="events-title">Recent check-ins</h2>
+          <p>Symptom reports appear here. The demo sends no calls or messages.</p>
+          <ul id="events"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
 </body>
 </html>
-

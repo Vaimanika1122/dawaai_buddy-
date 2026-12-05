@@ -1,89 +1,244 @@
-﻿const $=s=>document.querySelector(s),pct=(a,b)=>b?Math.round(a/b*100):0;
-const S={sec:'overview',tab:'Week',fails:0,
-meds:[{id:1,n:'Metformin',d:'500 mg',t:'08:00',slot:'Morning',f:'Twice daily',st:'taken',at:'08:04',stock:24,pd:2,exp:'2027-02-10',ad:94},
-{id:2,n:'Amlodipine',d:'5 mg',t:'09:00',slot:'Morning',f:'Daily',st:'taken',at:'09:12',stock:6,pd:1,exp:'2026-12-20',ad:88},
-{id:3,n:'Vitamin D3',d:'1000 IU',t:'13:30',slot:'Afternoon',f:'Daily',st:'missed',stock:40,pd:1,exp:'2027-06-01',ad:71},
-{id:4,n:'Atorvastatin',d:'10 mg',t:'20:00',slot:'Night',f:'Daily',st:'pending',stock:12,pd:1,exp:'2027-01-15',ad:92},
-{id:5,n:'Telmisartan',d:'40 mg',t:'21:00',slot:'Night',f:'Daily',st:'pending',stock:30,pd:1,exp:'2027-04-30',ad:96}],
-calls:[{t:'Today 08:00',tx:'Haan, dawai le li hai',lang:'Hinglish',it:'TAKEN',c:.94,dur:'0:42',ok:1},{t:'Yesterday 20:00',tx:'ನನಗೆ ತಲೆ ಸುತ್ತುತ್ತಿದೆ',lang:'Kannada',it:'SYMPTOM',c:.88,dur:'1:05',ok:1},{t:'Yesterday 13:30',tx:'—',lang:'—',it:'UNCLEAR',c:0,dur:'0:00',ok:0}],
-alerts:[{id:1,sv:'crit',m:'Reported dizziness after night dose',w:'Yesterday 20:04',ack:0},{id:2,sv:'warn',m:'Vitamin D3 afternoon dose missed',w:'Today 14:00',ack:0},{id:3,sv:'info',m:'Amlodipine stock low (6 days left)',w:'Today 07:30',ack:1}],
-sym:[['Dizziness',9],['Weakness',6],['Headache',4],['Cough',3],['Chest pain',1]],
-adh:[82,90,76,95,88,92,86],trend:[3,2,4,1,2,1,2],mon:[78,84,81,88],
-fam:[{n:'Anita Rao',r:'Daughter',p:'+91 XXXXX XXXXX',pc:1,n1:'All alerts'},{n:'Suresh Rao',r:'Son',p:'+91 XXXXX XXXXX',pc:0,n1:'Urgent only'},{n:'Dr. Meena K.',r:'Caregiver · Physician',p:'+91 XXXXX XXXXX',pc:0,n1:'Urgent only'}],
-ver:[{f:'strip_metformin.jpg',n:'Metformin 500',m:1,c:96,w:'Today 08:01'},{f:'strip_unknown.jpg',n:'Glimepiride 2',m:0,c:81,w:'Mon 20:10'}],
-set:{lang:'Kannada',speed:1,vol:70,tts:'Female',large:0,n:1,priv:1,rt:'08:00'}};
-const N=[['overview','🏠','Overview'],['schedule','💊','Medicine Schedule'],['tracker','✅','Medication Tracker'],['calls','📞','AI Voice Calls'],['alerts','🚨','Health Alerts'],['health','❤️','Health Monitoring'],['refill','📦','Smart Refill'],['verify','🔍','Identity Check'],['family','👪','Family & Caregivers'],['settings','⚙️','Settings']];
-const cnt=k=>S.meds.filter(m=>m.st==k).length,tot=()=>S.meds.length,ad=()=>pct(cnt('taken'),tot());
-const toast=m=>{const d=document.createElement('div');d.textContent=m;$('#toast').append(d);setTimeout(()=>d.remove(),3200)};
-const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`,bar=p=>`<div class="bar"><i style="width:${p}%;background:${p<75?'var(--red)':p<90?'var(--amb)':'var(--pri)'}"></i></div>`;
-const kpi=(l,v,c='')=>`<div class="card kpi"><small>${l}</small><b style="color:${c}">${v}</b></div>`;
-function bars(d,l,c='var(--pri)',max=100){return`<svg viewBox="0 0 ${d.length*44} 150" width="100%" role="img">${d.map((v,i)=>`<rect x="${i*44+8}" y="${130-v/max*115}" width="28" height="${v/max*115}" rx="6" fill="${c}"/><text x="${i*44+22}" y="${124-v/max*115}" font-size="10" text-anchor="middle" fill="currentColor">${v}</text><text x="${i*44+22}" y="146" font-size="10" text-anchor="middle" fill="var(--mut)">${l[i]}</text>`).join('')}</svg>`}
-function line(d,l,c='var(--blu)'){const w=d.length*60,mx=Math.max(...d)+1,p=d.map((v,i)=>[i*60+30,120-v/mx*100]);return`<svg viewBox="0 0 ${w} 150" width="100%"><polyline points="${p.map(x=>x.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="3"/>${p.map((x,i)=>`<circle cx="${x[0]}" cy="${x[1]}" r="4" fill="${c}"/><text x="${x[0]}" y="145" font-size="10" text-anchor="middle" fill="var(--mut)">${l[i]}</text>`).join('')}</svg>`}
-function donut(p,c='var(--pri)'){const r=48,L=2*Math.PI*r;return`<svg viewBox="0 0 120 120" width="130"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--line)" stroke-width="13"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${c}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${L*p/100} ${L}" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor">${p}%</text></svg>`}
-const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const slotCard=s=>`<div class="card slot"><h3>${{Morning:'🌅',Afternoon:'☀️',Night:'🌙'}[s]} ${s}</h3>${S.meds.filter(m=>m.slot==s).map(m=>`<div class="row"><div><b>${m.n}</b> · ${m.d}<br><small>${m.t} · ${m.f} · 🔔 Auto voice reminder</small></div><div>${pill(m.st,m.st)}</div></div>`).join('')||'<small>No medicines scheduled.</small>'}</div>`;
-const R={
-overview:()=>`<div class="card hero"><div class="av">LD</div><div style="flex:1"><h2>Namaste, Lakshmi Devi 👋</h2><small>Age 72 · Preferred language: ${S.set.lang} · Primary caregiver: Anita</small></div><div style="text-align:right"><span class="pill ok">● Online</span><br><small>Last AI call: Today 08:00 · Successful</small></div></div>
-<div class="grid c4" style="margin-top:16px">${kpi('Scheduled today',tot())}${kpi('Taken',cnt('taken'),'var(--pri)')}${kpi('Missed',cnt('missed'),'var(--red)')}${kpi('Pending',cnt('pending'),'var(--amb)')}</div>
-<div class="grid c2"><div class="card"><h3>Today's adherence</h3><div style="display:flex;align-items:center;gap:20px">${donut(ad())}<div><b>${cnt('taken')} of ${tot()} doses taken</b><br><small>Weekly average ${Math.round(S.adh.reduce((a,b)=>a+b)/7)}%</small></div></div></div>
-<div class="card"><h3>Weekly adherence %</h3>${bars(S.adh,days)}</div></div>
-<div class="grid c2"><div class="card"><h3>Important alerts ${pill('crit',S.alerts.filter(a=>!a.ack).length+' open')}</h3>${S.alerts.filter(a=>!a.ack).map(a=>`<div class="alert ${a.sv}"><div><b>${a.m}</b><br><small>${a.w}</small></div></div>`).join('')||'<small>All clear.</small>'}</div>
-<div class="card"><h3>Next up</h3>${S.meds.filter(m=>m.st=='pending').map(m=>`<div class="row"><div><b>${m.n}</b> ${m.d}<br><small>${m.t}</small></div>${pill('pending','upcoming')}</div>`).join('')}</div></div>`,
-schedule:()=>`<div style="margin-bottom:14px;display:flex;gap:10px"><button class="btn" onclick="medForm()">＋ Add medicine</button><button class="btn g" onclick="simCall()">📞 Simulate reminder call</button></div><div class="grid c3">${['Morning','Afternoon','Night'].map(slotCard).join('')}</div>
-<div class="card"><h3>All medicines</h3><table><tr><th>Medicine</th><th>Dose</th><th>Time</th><th>Frequency</th><th></th></tr>${S.meds.map(m=>`<tr><td><b>${m.n}</b></td><td>${m.d}</td><td>${m.t}</td><td>${m.f}</td><td style="text-align:right"><button class="btn g s" onclick="medForm(${m.id})">Edit</button> <button class="btn r s" onclick="delMed(${m.id})">Delete</button></td></tr>`).join('')}</table></div>
-<div class="card" style="margin-top:16px"><h3>Doses per time of day</h3>${bars(['Morning','Afternoon','Night'].map(s=>S.meds.filter(m=>m.slot==s).length),['Morning','Afternoon','Night'],'var(--blu)',5)}</div>`,
-tracker:()=>`<div class="grid c2"><div class="card"><h3>Today's doses</h3><table><tr><th>Medicine</th><th>Status</th><th>Confirmed at</th><th></th></tr>${S.meds.map(m=>`<tr><td>${m.n}<br><small>${m.t}</small></td><td>${pill(m.st,m.st)}</td><td>${m.at||'—'}</td><td>${m.st=='pending'?`<button class="btn s" onclick="confirmDose(${m.id})">Confirm</button>`:m.st=='taken'?`<button class="btn g s" onclick="confirmDose(${m.id})">Confirm</button>`:`<button class="btn g s" onclick="confirmDose(${m.id})">Late</button>`}</td></tr>`).join('')}</table><small>🛡 Dose Safety Engine blocks duplicate confirmations.</small></div>
-<div class="card"><h3>Adherence calendar <span class="tabs" style="margin:0">${['Week','Month'].map(t=>`<button class="${S.tab==t?'on':''}" onclick="S.tab='${t}';render()">${t}</button>`).join('')}</span></h3><div class="cal">${days.map(d=>`<div class="h">${d[0]}</div>`).join('')}${Array.from({length:S.tab=='Week'?7:28},(_,i)=>{const v=[100,100,66,100,80,100,50][(i*3+i%5)%7];return`<div title="${v}%" style="background:${v>=90?'var(--pri)':v>=70?'var(--amb)':'var(--red)'}">${i+1}</div>`}).join('')}</div></div></div>
-<div class="grid c2"><div class="card"><h3>Medicine-wise adherence</h3>${S.meds.map(m=>`<div class="row"><span style="width:110px">${m.n}</span><div style="flex:1">${bar(m.ad)}</div><b>${m.ad}%</b></div>`).join('')}</div>
-<div class="card"><h3>Missed-dose tracking</h3>${S.meds.filter(m=>m.st=='missed').map(m=>`<div class="alert"><div><b>${m.n}</b> missed at ${m.t}</div></div>`).join('')||'<small>No missed doses today.</small>'}<h3 style="margin-top:10px">Missed doses this week</h3>${bars([1,0,2,0,1,0,1],days,'var(--red)',3)}</div></div>`,
-calls:()=>{const ok=S.calls.filter(c=>c.ok).length;return`<div class="grid c4">${kpi('Total calls',S.calls.length)}${kpi('Success rate',pct(ok,S.calls.length)+'%','var(--pri)')}${kpi('Retry streak',S.fails+'/'+S.eng.retry,S.fails?'var(--amb)':'')}${kpi('Avg confidence',Math.round(S.calls.filter(c=>c.ok).reduce((a,c)=>a+c.c,0)/Math.max(ok,1)*100)+'%')}</div>
-<div style="display:flex;gap:10px;margin-bottom:14px"><button class="btn" onclick="simCall()">📞 Start Voice Call</button><button class="btn r" onclick="noAnswer()">📵 Simulate no answer</button></div>
-<div class="grid c2"><div class="card"><h3>Intent distribution</h3>${['TAKEN','NOT TAKEN','UNSURE','SYMPTOM','UNCLEAR'].map(i=>{const n=S.calls.filter(c=>c.it==i).length;return`<div class="row"><span style="width:90px">${i}</span><div style="flex:1">${bar(pct(n,S.calls.length))}</div><b>${n}</b></div>`}).join('')}<small>Languages: Hindi · Kannada · Telugu · Hinglish</small></div>
-<div class="card"><h3>Calls per language</h3>${bars(['Hindi','Kannada','Telugu','Hinglish'].map(l=>S.calls.filter(c=>c.lang==l).length),['Hindi','Kannada','Telugu','Hinglish'],'var(--blu)',4)}</div></div>
-<div class="card"><h3>Call history</h3>${S.calls.map(c=>`<div class="row"><div><b>${c.t}</b> ${pill(c.ok?'ok':'crit',c.ok?'Success':'Failed')} ${pill(c.it=='SYMPTOM'?'crit':c.it=='TAKEN'?'taken':'warn',c.it)}<div class="bub">“${c.tx}” <small>· ${c.lang} · confidence ${Math.round(c.c*100)}%</small></div></div><small>⏱ ${c.dur}</small></div>`).join('')}</div>`},
-alerts:()=>`<div class="grid c2"><div class="card"><h3>Active alerts</h3>${S.alerts.map(a=>`<div class="alert ${a.sv} ${a.ack?'done':''}"><div><b>${a.sv=='crit'?'🚨 ':''}${a.m}</b><br><small>${a.w} · Demo alert generated</small></div>${a.ack?pill('ok','Acknowledged'):`<button class="btn s" onclick="ack(${a.id})">Acknowledge</button>`}</div>`).join('')}</div>
-<div><div class="card" style="margin-bottom:16px"><h3>Emergency contacts</h3>${S.fam.map(f=>`<div class="row"><div><b>${f.n}</b><br><small>${f.r}</small></div><a class="btn g s" href="tel:${f.p.replace(/\s/g,'')}" style="text-decoration:none">${f.p}</a></div>`).join('')}<div class="row"><b>Ambulance</b><a class="btn r s" href="tel:108" style="text-decoration:none">108</a></div></div>
-<div class="card"><h3>Alerts by type</h3>${bars([2,3,1,1],['Symptom','Missed','Unreach.','Stock'],'var(--red)',4)}</div></div></div>
-<div class="card"><h3>Escalation rules</h3><small>Chest pain, breathing difficulty, severe dizziness or fainting → dashboard alert only; no call or SMS sent. Three unanswered calls → senior unreachable alert.</small></div>`,
-health:()=>`<div class="grid c4">${kpi('Symptoms this week',S.sym.reduce((a,s)=>a+s[1],0))}${kpi('Most reported',S.sym[0][0])}${kpi('Urgent flags',1,'var(--red)')}${kpi('Trend','↓ Improving','var(--pri)')}</div>
-<div class="grid c2"><div class="card"><h3>Symptom frequency</h3>${bars(S.sym.map(s=>s[1]),S.sym.map(s=>s[0].slice(0,7)),'var(--amb)',10)}</div><div class="card"><h3>Daily symptom trend</h3>${line(S.trend,days)}</div></div>
-<div class="grid c2"><div class="card"><h3>Health timeline</h3>${[['Today','Mild weakness reported','warn'],['Yesterday','Dizziness after night dose','crit'],['Sat','No symptoms','ok'],['Thu','Headache, resolved by evening','warn']].map(t=>`<div class="row"><div><b>${t[0]}</b><br><small>${t[1]}</small></div>${pill(t[2],t[2]=='ok'?'Good':t[2]=='crit'?'Urgent':'Mild')}</div>`).join('')}</div>
-<div class="card"><h3>Monthly summary (symptom-free days %)</h3>${bars(S.mon,['W1','W2','W3','W4'])}<small>Weekly & monthly summaries are shared in the Family Daily Report.</small></div></div>`,
-refill:()=>{const dl=m=>Math.floor(m.stock/m.pd);return`<div class="grid c4">${kpi('Medicines tracked',tot())}${kpi('Low stock',S.meds.filter(m=>dl(m)<=7).length,'var(--red)')}${kpi('Expiring < 60 days',S.meds.filter(m=>(new Date(m.exp)-new Date('2026-11-30'))/864e5<60).length,'var(--amb)')}${kpi('Avg days left',Math.round(S.meds.reduce((a,m)=>a+dl(m),0)/tot()))}</div>
-<div class="grid c2"><div class="card"><h3>Inventory</h3><table><tr><th>Medicine</th><th>Stock</th><th>Days left</th><th>Expiry</th><th></th></tr>${S.meds.map(m=>`<tr><td>${m.n}</td><td>${m.stock}</td><td>${bar(Math.min(100,dl(m)*100/30))}<small>${dl(m)} days</small></td><td>${m.exp}</td><td>${dl(m)<=7?`<button class="btn r s" onclick="toast('Refill reminder sent to Anita')">Refill</button>`:pill('ok','OK')}</td></tr>`).join('')}</table></div>
-<div class="card"><h3>Days of stock remaining</h3>${bars(S.meds.map(dl),S.meds.map(m=>m.n.slice(0,5)),'var(--blu)',Math.max(...S.meds.map(dl)))}</div></div>
-<div class="card"><h3>Consumption (tablets/day, last 7 days)</h3>${line([5,5,4,5,5,4,5],days,'var(--pri)')}</div>`},
-verify:()=>`<div class="grid c2"><div class="card"><h3>Verify a medicine strip</h3><label class="drop" for="f">📷 Upload or capture strip photo<input id="f" type="file" accept="image/*" capture="environment" hidden onchange="verify(this)"></label><div id="vr"></div></div>
-<div class="card"><h3>Verification accuracy</h3><div style="display:flex;align-items:center;gap:20px">${donut(Math.round(S.ver.filter(v=>v.m).length/S.ver.length*100))}<small>Matches vs. mismatches across ${S.ver.length} scans</small></div></div></div>
-<div class="card"><h3>Previous verifications</h3>${S.ver.map(v=>`<div class="row"><div><b>${v.n}</b> ${pill(v.m?'ok':'crit',v.m?'Match':'Mismatch')}<br><small>${v.f} · ${v.w}</small></div><div style="width:140px">${bar(v.c)}<small>Confidence ${v.c}%</small></div></div>`).join('')}</div>`,
-family:()=>`<div class="grid c4">${kpi('Family & caregivers',S.fam.length)}${kpi('Primary caregiver',S.fam.find(f=>f.pc).n.split(' ')[0])}${kpi('Connected accounts',S.fam.length)}${kpi('Alerts sent (7d)',14)}</div><div style="margin-bottom:14px"><button class="btn" onclick="famForm()">＋ Add member</button></div>
-<div class="grid c3">${S.fam.map((f,i)=>`<div class="card"><div style="display:flex;gap:12px;align-items:center"><div class="av" style="background:var(--pri2);width:48px;height:48px;font-size:1.1em">${f.n[0]}</div><div><b>${f.n}</b> ${f.pc?pill('ok','Primary'):''}<br><small>${f.r}</small></div></div><p style="margin:12px 0">📞 ${f.p}<br><small>Notifications: ${f.n1}</small></p><button class="btn g s" onclick="setPrimary(${i})">Make primary</button> <button class="btn r s" onclick="S.fam.splice(${i},1);render()">Remove</button></div>`).join('')}</div>
-<div class="card" style="margin-top:16px"><h3>Senior profile</h3><div class="row"><span>Lakshmi Devi · 72 · Bengaluru</span><span>Conditions: Diabetes, Hypertension</span></div></div>`,
-settings:()=>{const s=S.set,sw=(k,l)=>`<div class="sw"><span>${l}</span><input type="checkbox" style="width:22px;height:22px" ${s[k]?'checked':''} onchange="S.set.${k}=+this.checked;${k=='large'?"document.body.classList.toggle('large',this.checked);":''}toast('Saved')"></div>`,sel=(k,l,o)=>`<label>${l}</label><select onchange="S.set.${k}=this.value;toast('Saved')">${o.map(x=>`<option ${x==s[k]?'selected':''}>${x}</option>`).join('')}</select>`;
-return`<div class="grid c2"><div class="card"><h3>Voice & language</h3>${sel('lang','Preferred language',['Hindi','Kannada','Telugu','Hinglish','English'])}${sel('tts','Text-to-speech voice',['Female','Male'])}<label>Voice speed (${s.speed}x)</label><input type="range" min=".6" max="1.4" step=".1" value="${s.speed}" oninput="S.set.speed=this.value;this.previousElementSibling.textContent='Voice speed ('+this.value+'x)'"><label>Volume (${s.vol}%)</label><input type="range" min="10" max="100" value="${s.vol}" oninput="S.set.vol=this.value;this.previousElementSibling.textContent='Volume ('+this.value+'%)'"></div>
-<div class="card"><h3>Preferences</h3>${sw('large','Large-text accessibility mode')}${sw('n','Push notifications')}${sw('priv','Share data only with family')}<label>Default reminder time</label><input type="time" value="${s.rt}" onchange="S.set.rt=this.value;toast('Saved')"></div></div>
-<div class="card"><h3>Account</h3><button class="btn g" onclick="toast('Profile editor opens here')">Edit profile</button> <button class="btn g" onclick="toast('Privacy & security settings')">Privacy & security</button> <button class="btn r" onclick="toast('Logged out')">Log out</button></div>`}};
-const T={overview:'Overview',schedule:'Medicine Schedule',tracker:'Medication Tracker',calls:'AI Voice Call History',alerts:'Health Alerts & Notifications',health:'Health Monitoring',refill:'Smart Medicine Refill',verify:'Medicine Identity Verification',family:'Family & Caregiver Management',settings:'Settings & Personalization'};
-function render(){$('#nav').innerHTML=N.map(n=>`<button class="${S.sec==n[0]?'on':''}" onclick="S.sec='${n[0]}';render()"><span>${n[1]}</span>${n[2]}</button>`).join('');$('#title').textContent=T[S.sec];$('#view').innerHTML=R[S.sec]()}
-function modal(t,f,cb){const d=document.createElement('dialog');d.innerHTML=`<h3>${t}</h3>${f.map(x=>`<label>${x[1]}</label><input id="m${x[0]}" value="${x[2]||''}" type="${x[3]||'text'}">`).join('')}<div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end"><button class="btn g" id="mx">Cancel</button><button class="btn" id="ms">Save</button></div>`;document.body.append(d);d.showModal();d.querySelector('#mx').onclick=()=>d.remove();d.querySelector('#ms').onclick=()=>{cb(Object.fromEntries(f.map(x=>[x[0],d.querySelector('#m'+x[0]).value])));d.remove();render()}}
-function medForm(id){const m=S.meds.find(x=>x.id==id)||{};modal(id?'Edit medicine':'Add medicine',[['n','Name',m.n],['d','Dosage',m.d],['t','Time',m.t||'08:00','time'],['f','Frequency',m.f||'Daily']],v=>{if(!v.n)return;const h=+v.t.slice(0,2);v.slot=h<12?'Morning':h<18?'Afternoon':'Night';id?Object.assign(m,v):S.meds.push({...v,id:Date.now(),st:'pending',stock:30,pd:1,exp:'2027-06-30',ad:100});toast('Schedule saved')})}
-const delMed=id=>{S.meds=S.meds.filter(m=>m.id!=id);render();toast('Medicine deleted')};
-function confirmDose(id){const m=S.meds.find(x=>x.id==id);if(m.st=='taken'&&S.eng.dup){S.eng.dupN++;return toast('⚠ Already confirmed at '+m.at+' – duplicate blocked')}m.st='taken';m.at=new Date().toTimeString().slice(0,5);m.stock-=1;toast(m.n+' confirmed');render()}
-const ack=id=>{S.alerts.find(a=>a.id==id).ack=1;render();toast('Alert acknowledged')};
-const setPrimary=i=>{S.fam.forEach((f,j)=>f.pc=+(i==j));render()};
-const famForm=()=>modal('Add family member / caregiver',[['n','Name'],['r','Relationship'],['p','Phone','+91 ','tel']],v=>{if(v.n){S.fam.push({...v,pc:0,n1:'Urgent only'});toast('Member added')}});
-function verify(i){if(i.files[0])toast("Image verification is not implemented. No dose has been recorded.");}
-const detect=t=>/chest|saans|breath|ಎದೆ|ఛాతి|dizzy|chakkar|ತಲೆ ಸುತ್ತು|faint|pain|dard/i.test(t)?'SYMPTOM':/nahi|nahin|illa|ಇಲ್ಲ|లేదు|not/i.test(t)?'NOT TAKEN':/pata nahi|gottilla|ಗೊತ್ತಿಲ್ಲ|maybe|not sure/i.test(t)?'UNSURE':/haan|le li|liya|taken|ತೆಗೆದುಕೊಂಡೆ|తీసుకున్నాను|yes/i.test(t)?'TAKEN':'UNCLEAR';
-const lang=t=>/[\u0900-\u097F]/.test(t)?'Hindi':/[\u0C80-\u0CFF]/.test(t)?'Kannada':/[\u0C00-\u0C7F]/.test(t)?'Telugu':/haan|nahi|dawai|le li|chakkar|saans/i.test(t)?'Hinglish':'English';
-const voice=s=>{$('#voice').className='voice '+s;$('#voice span').textContent=s};
-function simCall(){const u=['Haan, dawai le li','ನನಗೆ ತಲೆ ಸುತ್ತುತ್ತಿದೆ','Nahi, abhi nahi li','Pata nahi, shayad','मुझे सीने में दर्द है','తీసుకున్నాను','hmm... mm'],t=u[Math.floor(Math.random()*u.length)];
-voice('Speaking');toast('📞 “Time for your medicine, Amma”');setTimeout(()=>voice('Listening'),1400);setTimeout(()=>voice('Processing'),2800);
-setTimeout(()=>{let it=detect(t),c=+(.6+Math.random()*.38).toFixed(2);if(it=='UNCLEAR')c=.4;S.fails=0;
-if(c<S.eng.th){toast('🤔 Low confidence ('+Math.round(c*100)+'%) – asking again');}
-S.calls.unshift({t:'Just now',tx:t,lang:lang(t),it,c,dur:'0:'+(30+Math.floor(Math.random()*30)),ok:1});
-if(it=='TAKEN'){const m=S.meds.find(x=>x.st=='pending');m?confirmDose(m.id):toast('⚠ All doses already confirmed – duplicate blocked')}
-if(it=='SYMPTOM'){S.alerts.unshift({id:Date.now(),sv:'crit',m:'🚨 Urgent symptom reported: “'+t+'”',w:'Just now',ack:0});toast('🚨 Demo alert only — no notification sent')}
-if(it=='NOT TAKEN')toast('Demo only: dose not taken');voice('Waiting');render()},4000)}
-function noAnswer(){S.fails++;S.calls.unshift({t:'Just now',tx:'—',lang:'—',it:'UNCLEAR',c:0,dur:'0:00',ok:0});toast('No answer – retry '+S.fails+'/'+S.eng.retry);if(S.fails>=S.eng.retry){S.alerts.unshift({id:Date.now(),sv:'crit',m:'Senior unreachable after 3 attempts',w:'Just now',ack:0});S.fails=0;toast('🚨 Family alerted: senior unreachable')}render()}
-$('#date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});render();
+"use strict";
 
+const byId = id => document.getElementById(id);
+const recorder = new VoiceRecorder();
+const languageTags = {english: "en-IN", hindi: "hi-IN", kannada: "kn-IN", telugu: "te-IN", hinglish: "hi-IN"};
+const dateTime = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
+});
+
+let accessKey = "";
+let state;
+let turn;
+let suggestedIds = [];
+let mode = "idle";
+let recordingTimer;
+
+function notice(text) {
+  byId("notice").textContent = text;
+}
+
+async function api(path, body) {
+  const headers = {Authorization: `Bearer ${accessKey}`};
+  if (body) headers["Content-Type"] = "application/json";
+  const response = await fetch(`/api/${path}`, {
+    method: body ? "POST" : "GET",
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(50000),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    if (response.status === 401 && state) signOut();
+    throw new Error(result.error || "Request failed.");
+  }
+  return result;
+}
+
+function describe(error) {
+  return error.name === "TimeoutError" ? "The request timed out. Please try again." : error.message;
+}
+
+function signOut() {
+  accessKey = "";
+  state = undefined;
+  turn = undefined;
+  suggestedIds = [];
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  for (const id of ["patient", "daily-summary", "heard", "reply", "doses", "events"]) {
+    byId(id).replaceChildren();
+  }
+  byId("transcript").value = "";
+  byId("read-reply").hidden = true;
+  byId("role").textContent = "Fictional patient demo";
+  byId("workspace").hidden = true;
+  byId("sign-out").hidden = true;
+  byId("sign-in").hidden = false;
+  byId("key").focus();
+}
+
+function render() {
+  byId("patient").textContent = state.patient.name;
+  byId("role").textContent = state.role === "patient" ? "Patient view" : "Caregiver view · read only";
+  const taken = state.medicines.filter(medicine => medicine.takenAt).length;
+  byId("daily-summary").textContent = `${taken} of ${state.medicines.length} recorded · ${state.doseDay} IST · Fictional data`;
+  byId("voice-panel").hidden = state.role !== "patient";
+  const rows = state.medicines.map(medicine => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const details = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = medicine.name;
+    const summary = document.createElement("p");
+    summary.textContent = `${medicine.scheduledTime} IST · Stock ${medicine.stock} · ${medicine.takenAt ? "Self-reported at " + dateTime.format(new Date(medicine.takenAt)) : "Pending"}`;
+    details.append(name, summary);
+    row.append(details);
+    if (state.role === "patient" && !medicine.takenAt) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = suggestedIds.includes(medicine.id) ? "btn" : "btn g";
+      button.textContent = "Confirm taken";
+      button.setAttribute("aria-label", `Confirm taking ${medicine.name}`);
+      const doseDay = state.doseDay;
+      button.addEventListener("click", () => confirmDose(medicine, doseDay));
+      row.append(button);
+    }
+    return row;
+  });
+  byId("doses").replaceChildren(...(rows.length ? rows : ["No doses are scheduled."]));
+
+  const events = state.events.map(event => {
+    const item = document.createElement("li");
+    const label = event.intent === "SYMPTOM" ? "Symptom reported" : event.intent.toLowerCase().replace("_", " ");
+    item.textContent = `${label} · ${event.language} · ${dateTime.format(new Date(event.recordedAt))}`;
+    return item;
+  });
+  if (!events.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "No check-ins yet.";
+    events.push(empty);
+  }
+  byId("events").replaceChildren(...events);
+  byId("sign-in").hidden = true;
+  byId("workspace").hidden = false;
+  byId("sign-out").hidden = false;
+}
+
+function setMode(next) {
+  mode = next;
+  const busy = mode !== "idle";
+  const recording = mode === "recording";
+  byId("record").disabled = busy && !recording;
+  byId("record").textContent = recording ? "Stop recording" : "Start recording";
+  for (const id of ["send", "language", "refresh", "sign-out"]) byId(id).disabled = busy;
+}
+
+async function refresh() {
+  state = await api("state");
+  render();
+}
+
+async function confirmDose(medicine, doseDay) {
+  if (mode !== "idle" || !window.confirm(`Confirm you already took ${medicine.name} scheduled at ${medicine.scheduledTime} IST on ${doseDay}?`)) return;
+  setMode("busy");
+  try {
+    const result = await api("confirm-dose", {medicineId: medicine.id, doseDay, confirmed: true});
+    state = result.state;
+    render();
+    notice(result.duplicate ? "This dose was already recorded." : "Your reported dose was recorded.");
+  } catch (error) {
+    notice(describe(error));
+  } finally {
+    setMode("idle");
+    if (state) byId("refresh").focus();
+  }
+}
+
+async function processTurn(payload) {
+  notice("Processing check-in…");
+  turn = undefined;
+  suggestedIds = [];
+  byId("heard").textContent = "";
+  byId("reply").textContent = "";
+  byId("read-reply").hidden = true;
+  const result = await api("voice-turn", {...payload, language: byId("language").value});
+  turn = result;
+  suggestedIds = result.suggestedMedicineIds;
+  byId("heard").textContent = `Heard (${result.detectedLanguage}): ${result.transcript}`;
+  byId("heard").lang = languageTags[result.detectedLanguage];
+  byId("reply").textContent = result.replyText;
+  byId("reply").lang = languageTags[result.replyLanguage];
+  byId("read-reply").hidden = !("speechSynthesis" in window);
+  await refresh();
+  notice("Check-in complete.");
+}
+
+async function stopRecording() {
+  if (mode !== "recording") return;
+  clearTimeout(recordingTimer);
+  setMode("busy");
+  try {
+    const audio = await recorder.stop();
+    await processTurn({audio: audio.base64});
+  } catch (error) {
+    notice(describe(error));
+  } finally {
+    setMode("idle");
+  }
+}
+
+byId("record").addEventListener("click", async () => {
+  if (mode === "recording") return stopRecording();
+  if (mode !== "idle") return;
+  setMode("busy");
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access requires localhost or HTTPS.");
+    await recorder.start();
+    setMode("recording");
+    notice("Recording. Select Stop recording when finished.");
+    recordingTimer = setTimeout(stopRecording, 55000);
+  } catch (error) {
+    notice(describe(error));
+    setMode("idle");
+  }
+});
+
+byId("text-turn").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (mode !== "idle") return;
+  setMode("busy");
+  try {
+    await processTurn({transcript: byId("transcript").value});
+  } catch (error) {
+    notice(describe(error));
+  } finally {
+    setMode("idle");
+  }
+});
+
+byId("read-reply").addEventListener("click", () => {
+  if (!turn) return;
+  const utterance = new SpeechSynthesisUtterance(turn.replyText);
+  utterance.lang = languageTags[turn.replyLanguage];
+  utterance.rate = 0.85;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utterance);
+});
+
+byId("sign-in").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (mode !== "idle") return;
+  setMode("busy");
+  accessKey = byId("key").value.trim();
+  byId("key").value = "";
+  notice("Loading workspace…");
+  try {
+    await refresh();
+    notice("Workspace loaded.");
+    byId("patient").setAttribute("tabindex", "-1");
+    byId("patient").focus();
+  } catch (error) {
+    accessKey = "";
+    notice(describe(error));
+  } finally {
+    setMode("idle");
+  }
+});
+
+byId("sign-out").addEventListener("click", () => {
+  signOut();
+  notice("Signed out.");
+});
+
+byId("refresh").addEventListener("click", async () => {
+  if (mode !== "idle") return;
+  setMode("busy");
+  try {
+    await refresh();
+    notice("Dashboard refreshed.");
+  } catch (error) {
+    notice(describe(error));
+  } finally {
+    setMode("idle");
+  }
+});

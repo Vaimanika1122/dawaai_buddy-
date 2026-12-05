@@ -1,26 +1,22 @@
-﻿services:
-  frontend:
+services:
+  backend:
     build:
       context: .
-      dockerfile: frontend/Dockerfile
-    ports:
-      - "127.0.0.1:5500:80"
-    depends_on:
-      - backend
-      - voice
-
-  backend:
-    build: ./backend
+      dockerfile: backend/Dockerfile
+    environment:
+      DAWAAI_VOICE_URL: http://voice:8001
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - dawaai-data:/data
+    depends_on:
+      - voice
 
   voice:
     build: ./voice-module
     env_file:
       - path: ./voice-module/.env
         required: false
-    ports:
-      - "127.0.0.1:8002:8001"
 
-
-
+volumes:
+  dawaai-data:

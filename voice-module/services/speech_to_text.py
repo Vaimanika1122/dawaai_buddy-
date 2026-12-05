@@ -31,9 +31,17 @@ def transcribe_groq(audio_bytes, language="hinglish"):
         options["language"] = LANGUAGES[language]
     result = client.audio.transcriptions.create(**options)
 
-    detected = str(getattr(result, "language", "") or "").lower()
-    detected = {"en":"english","hi":"hindi","te":"telugu","kn":"kannada","ur":"hindi","urdu":"hindi"}.get(detected, detected)
     transcript = result.text.strip()
+    return {
+        "detected_language": resolve_language(transcript, language, getattr(result, "language", "")),
+        "transcript": transcript,
+        "provider": "groq",
+    }
+
+
+def resolve_language(transcript, language, detected=""):
+    detected = str(detected or "").lower()
+    detected = {"en": "english", "hi": "hindi", "te": "telugu", "kn": "kannada"}.get(detected, detected)
     if LANGUAGES.get(language):
         detected = language
     elif re.search(r"[\u0c00-\u0c7f]", transcript):
@@ -42,29 +50,12 @@ def transcribe_groq(audio_bytes, language="hinglish"):
         detected = "kannada"
     elif re.search(r"[\u0900-\u097f]", transcript):
         detected = "hindi"
-    if detected not in {"english","hindi","telugu","kannada"}:
+    elif re.search(r"\b(?:dawai|dawaai|nahi|nahin|haan|chakkar|goli|saans)\b", transcript, re.IGNORECASE):
+        detected = "hinglish"
+    if detected not in {"english", "hindi", "telugu", "kannada", "hinglish"}:
         detected = language
-    return {
-        "detected_language": detected,
-        "transcript": result.text.strip(),
-        "provider": "groq",
-        "confidence": None
-    }
-
-
-def transcribe_wispr(audio_bytes, language):
-    raise NotImplementedError(
-        "Wispr API integration is pending."
-    )
+    return detected
 
 
 def transcribe_audio(audio_bytes, language="hinglish"):
-    provider = os.getenv("STT_PROVIDER", "groq").lower()
-
-    if provider == "groq":
-        return transcribe_groq(audio_bytes, language)
-
-    if provider == "wispr":
-        return transcribe_wispr(audio_bytes, language)
-
-    raise ValueError(f"Unsupported provider: {provider}")
+    return transcribe_groq(audio_bytes, language)
