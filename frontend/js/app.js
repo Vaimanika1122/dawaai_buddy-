@@ -44,7 +44,7 @@ calls:()=>{const ok=S.calls.filter(c=>c.ok).length;return`<div class="grid c4">$
 alerts:()=>`<div class="grid c2"><div class="card"><h3>Active alerts</h3>${S.alerts.map(a=>`<div class="alert ${a.sv} ${a.ack?'done':''}"><div><b>${a.sv=='crit'?'🚨 ':''}${a.m}</b><br><small>${a.w} · Demo alert generated</small></div>${a.ack?pill('ok','Acknowledged'):`<button class="btn s" onclick="ack(${a.id})">Acknowledge</button>`}</div>`).join('')}</div>
 <div><div class="card" style="margin-bottom:16px"><h3>Emergency contacts</h3>${S.fam.map(f=>`<div class="row"><div><b>${f.n}</b><br><small>${f.r}</small></div><a class="btn g s" href="tel:${f.p.replace(/\s/g,'')}" style="text-decoration:none">${f.p}</a></div>`).join('')}<div class="row"><b>Ambulance</b><a class="btn r s" href="tel:108" style="text-decoration:none">108</a></div></div>
 <div class="card"><h3>Alerts by type</h3>${bars([2,3,1,1],['Symptom','Missed','Unreach.','Stock'],'var(--red)',4)}</div></div></div>
-<div class="card"><h3>Escalation rules</h3><small>Chest pain, breathing difficulty, severe dizziness or fainting → instant call + SMS to all family. Three unanswered calls → senior unreachable alert.</small></div>`,
+<div class="card"><h3>Escalation rules</h3><small>Chest pain, breathing difficulty, severe dizziness or fainting → dashboard alert only; no call or SMS sent. Three unanswered calls → senior unreachable alert.</small></div>`,
 health:()=>`<div class="grid c4">${kpi('Symptoms this week',S.sym.reduce((a,s)=>a+s[1],0))}${kpi('Most reported',S.sym[0][0])}${kpi('Urgent flags',1,'var(--red)')}${kpi('Trend','↓ Improving','var(--pri)')}</div>
 <div class="grid c2"><div class="card"><h3>Symptom frequency</h3>${bars(S.sym.map(s=>s[1]),S.sym.map(s=>s[0].slice(0,7)),'var(--amb)',10)}</div><div class="card"><h3>Daily symptom trend</h3>${line(S.trend,days)}</div></div>
 <div class="grid c2"><div class="card"><h3>Health timeline</h3>${[['Today','Mild weakness reported','warn'],['Yesterday','Dizziness after night dose','crit'],['Sat','No symptoms','ok'],['Thu','Headache, resolved by evening','warn']].map(t=>`<div class="row"><div><b>${t[0]}</b><br><small>${t[1]}</small></div>${pill(t[2],t[2]=='ok'?'Good':t[2]=='crit'?'Urgent':'Mild')}</div>`).join('')}</div>
@@ -72,7 +72,7 @@ function confirmDose(id){const m=S.meds.find(x=>x.id==id);if(m.st=='taken'&&S.en
 const ack=id=>{S.alerts.find(a=>a.id==id).ack=1;render();toast('Alert acknowledged')};
 const setPrimary=i=>{S.fam.forEach((f,j)=>f.pc=+(i==j));render()};
 const famForm=()=>modal('Add family member / caregiver',[['n','Name'],['r','Relationship'],['p','Phone','+91 ','tel']],v=>{if(v.n){S.fam.push({...v,pc:0,n1:'Urgent only'});toast('Member added')}});
-function verify(i){if(!i.files[0])return;const ok=Math.random()>.35,c=Math.round(78+Math.random()*20),p=S.meds[Math.floor(Math.random()*S.meds.length)];S.ver.unshift({f:i.files[0].name,n:ok?p.n:'Unknown strip',m:ok,c,w:'Just now'});toast(ok?'✅ Matches '+p.n+' ('+c+'%)':'❌ Mismatch with prescription');render()}
+function verify(i){if(i.files[0])toast("Image verification is not implemented. No dose has been recorded.");}
 const detect=t=>/chest|saans|breath|ಎದೆ|ఛాతి|dizzy|chakkar|ತಲೆ ಸುತ್ತು|faint|pain|dard/i.test(t)?'SYMPTOM':/nahi|nahin|illa|ಇಲ್ಲ|లేదు|not/i.test(t)?'NOT TAKEN':/pata nahi|gottilla|ಗೊತ್ತಿಲ್ಲ|maybe|not sure/i.test(t)?'UNSURE':/haan|le li|liya|taken|ತೆಗೆದುಕೊಂಡೆ|తీసుకున్నాను|yes/i.test(t)?'TAKEN':'UNCLEAR';
 const lang=t=>/[\u0900-\u097F]/.test(t)?'Hindi':/[\u0C80-\u0CFF]/.test(t)?'Kannada':/[\u0C00-\u0C7F]/.test(t)?'Telugu':/haan|nahi|dawai|le li|chakkar|saans/i.test(t)?'Hinglish':'English';
 const voice=s=>{$('#voice').className='voice '+s;$('#voice span').textContent=s};
@@ -82,8 +82,8 @@ setTimeout(()=>{let it=detect(t),c=+(.6+Math.random()*.38).toFixed(2);if(it=='UN
 if(c<S.eng.th){toast('🤔 Low confidence ('+Math.round(c*100)+'%) – asking again');}
 S.calls.unshift({t:'Just now',tx:t,lang:lang(t),it,c,dur:'0:'+(30+Math.floor(Math.random()*30)),ok:1});
 if(it=='TAKEN'){const m=S.meds.find(x=>x.st=='pending');m?confirmDose(m.id):toast('⚠ All doses already confirmed – duplicate blocked')}
-if(it=='SYMPTOM'){S.alerts.unshift({id:Date.now(),sv:'crit',m:'🚨 Urgent symptom reported: “'+t+'”',w:'Just now',ack:0});toast('🚨 Emergency escalation – family notified')}
-if(it=='NOT TAKEN')toast('Family notified: dose not taken');voice('Waiting');render()},4000)}
+if(it=='SYMPTOM'){S.alerts.unshift({id:Date.now(),sv:'crit',m:'🚨 Urgent symptom reported: “'+t+'”',w:'Just now',ack:0});toast('🚨 Demo alert only — no notification sent')}
+if(it=='NOT TAKEN')toast('Demo only: dose not taken');voice('Waiting');render()},4000)}
 function noAnswer(){S.fails++;S.calls.unshift({t:'Just now',tx:'—',lang:'—',it:'UNCLEAR',c:0,dur:'0:00',ok:0});toast('No answer – retry '+S.fails+'/'+S.eng.retry);if(S.fails>=S.eng.retry){S.alerts.unshift({id:Date.now(),sv:'crit',m:'Senior unreachable after 3 attempts',w:'Just now',ack:0});S.fails=0;toast('🚨 Family alerted: senior unreachable')}render()}
 $('#date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});render();
 
