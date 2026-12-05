@@ -26,7 +26,7 @@ def ready(path, key=None, body=None):
         except HTTPError as error:
             if error.code not in {502, 503, 504} or attempt == 19:
                 raise
-        except (TimeoutError, URLError):
+        except (ConnectionError, TimeoutError, URLError):
             if attempt == 19:
                 raise
         time.sleep(1)
