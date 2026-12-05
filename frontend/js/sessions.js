@@ -117,17 +117,8 @@ function reply(t){
  voice('Waiting');render()}
 const busy=()=>document.body.dataset.v&&document.body.dataset.v!='Waiting';
 function speak(t,L){try{const u=new SpeechSynthesisUtterance(t);u.lang=LC[L];u.rate=+S.set.speed;u.volume=S.set.vol/100;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
-function talk(){
- if(busy())return;
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR)return simCall();
- const L=S.set.lang;voice('Speaking');speak(PROMPT[L],L);
- setTimeout(()=>{let got=0;const r=new SR();r.lang=LC[L];r.interimResults=false;r.maxAlternatives=1;voice('Listening');
-  r.onresult=e=>{got=1;voice('Processing');const t=e.results[0][0].transcript;setTimeout(()=>reply(t),600)};
-  r.onerror=e=>{got=1;voice('Waiting');if(e.error=='no-speech'||e.error=='aborted')noAnswer();else{toast('Mic not available – using a simulated reply');simCall()}};
-  r.onend=()=>{if(!got){voice('Waiting');noAnswer()}};
-  try{r.start()}catch(_){voice('Waiting');simCall()}},2600)}
-function say(t){if(busy())return;voice('Processing');setTimeout(()=>reply(t),500)}
+function talk(){return liveVoiceCall();}
+function say(t){toast("Simulation disabled. Use the live voice call to report symptoms.");}
 
 /* ---------- public handlers used by inline onclick ---------- */
 window.CC={
