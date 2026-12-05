@@ -6,6 +6,7 @@ import wave
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
+from groq import APITimeoutError
 from pydantic import BaseModel, ConfigDict, Field
 
 from services.intent import MissingCredentials, parse_intent
@@ -44,6 +45,8 @@ def classify(transcript, language, medicines):
         raise HTTPException(status_code=400, detail="Transcript is too long")
     try:
         result = parse_intent(transcript, language, [m.model_dump() for m in medicines])
+    except APITimeoutError as error:
+        raise HTTPException(status_code=504, detail="Intent provider timed out") from error
     except MissingCredentials as error:
         raise HTTPException(status_code=503, detail="Voice provider is not configured") from error
     except Exception as error:
@@ -68,6 +71,8 @@ def process_voice(request: VoiceRequest):
         raise HTTPException(status_code=503, detail="Voice provider is not configured")
     try:
         speech = transcribe_audio(audio, request.language)
+    except APITimeoutError as error:
+        raise HTTPException(status_code=504, detail="Speech provider timed out") from error
     except Exception as error:
         raise HTTPException(status_code=502, detail="Speech provider unavailable") from error
     return classify(speech["transcript"], speech["detected_language"], request.medicines)

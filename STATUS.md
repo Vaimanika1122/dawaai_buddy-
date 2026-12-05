@@ -20,3 +20,16 @@ Local verification on 5 December 2026
 - `npm audit --omit=dev --audit-level=high` reported zero Express runtime dependency vulnerabilities. `pip check` reported no broken requirements. These checks cover dependency advisories and installation consistency.
 
 The demo has one scheduled occurrence per medicine per Kolkata day. Keys expire after 30 days. Credential rotation, revocation, real patient onboarding, external alert delivery, broader language coverage and clinical validation are outside the verified demo. See [HANDOVER.md](HANDOVER.md) to resume.
+
+## PR #1 follow-up
+
+| Priority | Status | Acceptance evidence |
+| --- | --- | --- |
+| P0 | [x] Key revocation and rotation | Operator CLI revokes or rotates one fictional workspace role. Integration checks cover sibling roles and patients, restart persistence, exact expiry, all protected routes, and revocation during an upstream voice turn. |
+| P0 | [x] Zero-stock reporting | One transaction records intake and the inventory effect. Tests distinguish a last-tablet decrement, a zero-stock report, a duplicate and a migrated legacy record. |
+| P1 | [x] Multilingual regressions | Expanded the emergency corpus, mixed-script negation, per-occurrence alias ambiguity and provider timeout tests. These fixtures do not establish clinical safety. |
+| P1 | [x] Browser recovery | Chromium tests cover denied permission, an interrupted track, normal synthetic recording, expired-session cleanup, no local speech voice and playback error. |
+| P1 | [ ] Local container acceptance | Docker and Podman are unavailable locally. A Compose CI job now builds both services and verifies persisted state after replacing the backend container. |
+| P1 | [ ] Live audio and provider acceptance | Requires an authorized Groq key, physical microphone and native-speaker review. |
+
+Latest local suites passed with 11 Express tests, 17 Python tests and 6 Chromium tests. The browser suite uses synthetic media. Starlette still emits the TestClient compatibility warning, and the local workspace uses a standalone Chromium binary. Key rotation does not retract requests already sent upstream. Review [HANDOVER.md](HANDOVER.md) before hosting outside a private demo environment.

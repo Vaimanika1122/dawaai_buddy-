@@ -4,7 +4,7 @@ import re
 import unicodedata
 from pathlib import Path
 from dotenv import load_dotenv
-from groq import Groq
+from groq import APITimeoutError, Groq
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
@@ -28,11 +28,17 @@ def matched_names(transcript, medicines):
     for medicine in medicines:
         for value in [medicine["name"], *medicine["aliases"]]:
             phrase = normalize(value)
-            if phrase and f" {phrase} " in text:
+            if phrase:
                 phrases.setdefault(phrase, set()).add(medicine["name"])
-    # Prefer a longer matching phrase over an alias contained inside it.
-    matches = [names for phrase, names in phrases.items()
-               if not any(phrase != other and f" {phrase} " in f" {other} " for other in phrases)]
+
+    occurrences = []
+    for phrase, names in phrases.items():
+        for match in re.finditer(rf"(?<= ){re.escape(phrase)}(?= )", text):
+            occurrences.append((match.start(), match.end(), names))
+    # A longer alias disambiguates its own occurrence only.
+    matches = [names for start, end, names in occurrences
+               if not any(a <= start and end <= b and (a, b) != (start, end)
+                          for a, b, _ in occurrences)]
     if any(len(names) != 1 for names in matches):
         return None
     return set().union(*matches)
@@ -56,11 +62,12 @@ def parse_intent(transcript, language="hinglish", medicines=None):
     # A mention may be negated or historical; request review rather than diagnose.
     urgent_patterns = {
         "chest pain": r"\b(?:chest\s*(?:pain|hurts|ache|pressure|tightness)|pain\s+in\s+(?:my\s+|the\s+)?chest|seene\s+(?:mein|me)\s+dard|sine\s+me\s+dard)\b|सीने में दर्द|छाती में दर्द|سینے میں درد|ఛాతీ నొప్పి|ఛాతిలో నొప్పి|ఛాతీలో నొప్పి|ಎದೆ ನೋವು",
-        "breathing difficulty": r"\b(?:difficulty breathing|shortness of breath|can.t breathe|trouble breathing|saans lene mein dikkat)\b|सांस लेने में तकलीफ|శ్వాస తీసుకోవడంలో ఇబ్బంది|ಉಸಿರಾಟದ ತೊಂದರೆ",
+        "breathing difficulty": r"\b(?:difficulty breathing|shortness of breath|can.t breathe|trouble breathing|saans lene mein dikkat)\b|सांस लेने में तकलीफ|साँस लेने में दिक्कत|శ్వాస తీసుకోవడంలో ఇబ్బంది|ಉಸಿರಾಟದ ತೊಂದರೆ",
         "fainting": r"\b(?:fainted|fainting|passed out|behosh)\b|बेहोश|మూర్ఛ|ಮೂರ್ಛೆ"
     }
+    normalized_transcript = normalize(transcript)
     symptoms = [name for name, pattern in urgent_patterns.items()
-                if re.search(pattern, transcript, re.IGNORECASE)]
+                if re.search(pattern, normalized_transcript)]
     if symptoms:
         return {**fallback, "intent": "SYMPTOM", "symptoms": symptoms}
 
@@ -161,8 +168,8 @@ Return only a JSON object with these fields:
             return fallback
 
         negative = re.search(
-            r"\b(?:not|never|didn.t|haven.t|nahi|nahin)\b|नहीं|లేదు|ಇಲ್ಲ|ಿಲ್ಲ",
-            transcript, re.IGNORECASE,
+            r"\b(?:not|never|didn t|haven t|don t|nahi|nahin)\b|नहीं|नही|नहि|లేదు|ಇಲ್ಲ|ಿಲ್ಲ",
+            normalized_transcript,
         )
         if intent in {"TAKEN", "PARTIAL"} and negative:
             return fallback
@@ -179,6 +186,8 @@ Return only a JSON object with these fields:
             "medicines_not_taken": sorted(not_taken) if intent != "UNSURE" else [],
         }
 
+    except APITimeoutError:
+        raise
     except Exception as e:
         print("Intent parsing failed:", type(e).__name__)
         raise RuntimeError("Intent provider unavailable") from e

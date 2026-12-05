@@ -39,3 +39,18 @@ jobs:
           trap 'kill "$voice_pid"' EXIT
           curl --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:18701/health
           DAWAAI_TEST_VOICE_URL=http://127.0.0.1:18701 npm run test:e2e --prefix backend
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      COMPOSE_PROJECT_NAME: dawaai-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start Compose services
+        run: docker compose up --build -d
+      - name: Verify container startup and SQLite volume persistence
+        run: python3 backend/e2e/compose_smoke.py
+      - name: Remove isolated Compose test project
+        if: always()
+        run: docker compose down --volumes

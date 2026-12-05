@@ -4,9 +4,15 @@ Work on `portfolio-hardening` and follow [AGENTS.md](AGENTS.md). The branch uses
 
 For a clean review, provision a disposable fictional workspace and follow the README walkthrough. Run both API test suites and the Playwright test. Use an authorized Groq key and a physical microphone only for separate live acceptance. Record browser, language, sample phrase, outcome and expected behavior without saving recordings or exposing keys.
 
-Next steps in priority order
+## Review and operating notes
 
-1. Verify Docker Compose on a machine with Docker and check volume persistence across a container restart.
-2. Run live fictional audio across all supported languages, including microphone permission denial, clipping, background noise and the device's reply voice availability. Record classifier and transcription errors separately.
-3. Extend the deterministic phrase corpus with native-speaker review. Confirm behavior for overlapping medicine aliases, mixed-script negation and symptoms outside the current patterns.
-4. If wider hosting is requested, design identity, credential rotation and revocation, encrypted storage, retention and backups, and deployment-layer rate limiting before exposing the demo.
+- Run both API suites and the Chromium flows. The browser tests simulate microphone permission, track interruption, normal audio completion, session expiry and speech playback failures without hardware.
+- The `compose` CI job builds the stack, records a fictional dose and check-in, replaces the backend container, and verifies the SQLite volume through the caregiver API. Docker is unavailable in the local development workspace.
+- The second migration preserves older confirmations with an unknown inventory effect. A new zero-stock report stores `already_zero`, keeps stock at zero and remains a self-reported dose.
+- Key management is an operator-only CLI. Rotation and revocation are transactional. Keep its output private. A voice request already sent to a provider cannot be recalled by revoking the key, though invalidated keys cannot store the result once revocation has committed.
+
+## Remaining acceptance
+
+1. Run live fictional recordings across supported languages with an authorized Groq key, a microphone and native-speaker review. Record model and transcription errors separately. Check actual browser voice availability.
+2. Expand the phrase corpus and evaluate false positives from negated or historical symptoms, variants outside the corpus and mixed-language transcripts. The test fixtures cover behavior and provide no clinical validation.
+3. Before external hosting, design identity verification, secure delivery of replacement keys, access audit and retention, data encryption and backups, and deployment-layer abuse controls.

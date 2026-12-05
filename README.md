@@ -34,6 +34,17 @@ docker compose up --build -d
 docker compose exec backend node provision-demo.js
 ```
 
+### Revoke or replace a demo key
+
+Run these commands on the host that owns the fictional SQLite database. Use the `patientId` printed by provisioning as the workspace ID. For Compose, run the same script with `docker compose exec backend node manage-demo-key.js`.
+
+```sh
+npm run manage-demo-key --prefix backend -- revoke WORKSPACE_ID caregiver
+npm run manage-demo-key --prefix backend -- rotate WORKSPACE_ID patient
+```
+
+Both commands invalidate previous keys for the selected role only. Rotation issues one new key, valid for 30 days, while retaining the workspace and its records. Share the replacement privately. If the terminal output is lost, rotate again. Keys and their management commands are restricted to the operator with database access.
+
 ### Reproducible walkthrough
 
 1. Sign in with the patient key. Confirm one fictional dose. The date, schedule item and recorded time appear in the tracker. Dismiss the confirmation dialog on the other dose to check that its state stays pending.
@@ -41,7 +52,7 @@ docker compose exec backend node provision-demo.js
 3. Sign in with the caregiver key in a second tab and refresh after the patient's actions. The workspace shows the same recorded dose and symptom event in read-only mode.
 4. Restart Express and refresh to verify persistence. To start a fresh fictional session, provision a new workspace using the same database. Each workspace has its own keys and records.
 
-For live speech or ordinary intent classification, create `voice-module/.env` from `voice-module/.env.example` and supply an authorized Groq key. Restart voice processing after changing configuration. Speech mode sends a recording to Groq for transcription, then sends the transcript and fictional schedule context for classification. Keep input fictional. Browser speech synthesis is optional and voice availability depends on the device.
+For live speech or ordinary intent classification, create `voice-module/.env` from `voice-module/.env.example` and supply an authorized Groq key. Restart voice processing after changing configuration. Speech mode sends a recording to Groq for transcription, then sends the transcript and fictional schedule context for classification. Keep input fictional. Browser speech synthesis uses a matching local voice when available. The written reply remains visible when audio playback fails. The text input also works after a microphone denial or interruption.
 
 ## Architecture and APIs
 
@@ -51,7 +62,7 @@ The browser uses a same-origin Express API. Express authenticates the key, loads
 | --- | --- | --- |
 | `GET /health` | Public | Express process health |
 | `GET /api/state` | Patient or assigned caregiver | Schedule, stock, records for the current Kolkata day and up to 30 recent check-ins |
-| `POST /api/confirm-dose` | Patient | Accepts `medicineId`, `doseDay` and `confirmed: true`. Same-dose retries return `duplicate: true`. Stale dates return 409. |
+| `POST /api/confirm-dose` | Patient | Accepts `medicineId`, `doseDay` and `confirmed: true`. Same-dose retries return `duplicate: true` and the original `inventoryEffect`. A report at zero inventory is recorded with `already_zero` and stock stays zero. Stale dates return 409. |
 | `POST /api/voice-turn` | Patient | Accepts `language` and exactly one of `audio` (base64 WAV) or `transcript`. Returns the transcript, intent, detected language and reviewed reply. |
 | `POST /voice/process`, `POST /voice/intent` | Private FastAPI | Transcription and classification, or classification alone |
 
@@ -59,9 +70,9 @@ Use `Authorization: Bearer <key>` for Express API calls. Invalid or expired keys
 
 ## Security and limitations
 
-- The development server binds to loopback by default. Keep FastAPI private. Keys are random, stored as hashes and expire after 30 days. The browser keeps keys in memory for the tab session. Public hosting would require HTTPS, a full identity and revocation workflow, abuse monitoring, and a privacy review.
-- The app records self-reported intake through an explicit confirmation. Each medicine has one demo schedule occurrence per Kolkata calendar day. There is no prescription entry, multi-dose scheduling, historical backfill, clinical validation, emergency dispatch, reminder calling, or strip verification.
-- Emergency phrase matching is limited, and classifier outputs can be wrong. The app records symptom events for dashboard review. It sends no SMS or calls and does not give dosing instructions. Use emergency services for real emergencies.
+- The development server binds to loopback by default. Keep FastAPI private. Keys are random, stored as hashes and expire after 30 days. The browser keeps keys in memory for the tab session. Public hosting would require HTTPS, identity and verified key distribution, abuse monitoring, and a privacy review.
+- The app records self-reported intake through an explicit confirmation. The inventory count is tracked separately. Earlier records can have an unknown inventory effect. Each medicine has one demo schedule occurrence per Kolkata calendar day. There is no prescription entry, multi-dose scheduling, historical backfill, clinical validation, emergency dispatch, reminder calling, or strip verification.
+- Emergency phrase matching is limited and classifier outputs can be wrong. A phrase can trigger a dashboard event even in a negated or historical statement. The app records symptom events for dashboard review. It sends no SMS or calls and does not give dosing instructions. Use emergency services for real emergencies.
 - The database persists dose metadata and check-in intent/language/timestamp. It does not persist recordings or transcripts. Local SQLite files are not encrypted by the app. Rate limiting is per Express process.
 - Fictional schedule and stock come from the provisioning command. Recorded check-ins and stock changes in the dashboard are actual application records. Earlier fixed analytics, simulated notifications and fabricated verification screens were removed.
 

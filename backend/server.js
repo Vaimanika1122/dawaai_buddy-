@@ -45,7 +45,8 @@ function createApp({store, voiceUrl = "http://127.0.0.1:8001", providerFetch = f
   app.use("/api", limit(120, req => req.ip), (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const match = /^Bearer ([0-9a-f]{64})$/.exec(req.get("authorization") || "");
-    req.access = match && store.authenticate(match[1]);
+    req.accessKey = match?.[1];
+    req.access = req.accessKey && store.authenticate(req.accessKey);
     if (!req.access) return res.status(401).json({error: "A valid access key is required."});
     next();
   });
@@ -64,9 +65,9 @@ function createApp({store, voiceUrl = "http://127.0.0.1:8001", providerFetch = f
       return res.status(400).json({error: "Select a scheduled dose and explicitly confirm it."});
     }
     const result = store.confirm(req.access.patientId, medicineId, doseDay);
-    if (result === "missing") return res.status(404).json({error: "Scheduled dose unavailable."});
-    if (result === "stale") return res.status(409).json({error: "The dose date changed. Refresh before confirming."});
-    res.json({duplicate: result === "duplicate", state: store.state(req.access)});
+    if (result.status === "missing") return res.status(404).json({error: "Scheduled dose unavailable."});
+    if (result.status === "stale") return res.status(409).json({error: "The dose date changed. Refresh before confirming."});
+    res.json({duplicate: result.status === "duplicate", inventoryEffect: result.inventoryEffect, state: store.state(req.access)});
   });
 
   app.post("/api/voice-turn", patientOnly, limit(8, req => req.access.patientId),
@@ -94,6 +95,9 @@ function createApp({store, voiceUrl = "http://127.0.0.1:8001", providerFetch = f
         if (upstream.status === 503) {
           return res.status(503).json({error: "Voice processing is unavailable. Check provider configuration or use the tracker."});
         }
+        if (upstream.status === 504) {
+          return res.status(504).json({error: "Voice processing timed out."});
+        }
         if (upstream.status === 400 || upstream.status === 422) {
           return res.status(400).json({error: "The recording or text could not be accepted."});
         }
@@ -111,11 +115,13 @@ function createApp({store, voiceUrl = "http://127.0.0.1:8001", providerFetch = f
       }
 
       try {
+        if (!store.recordVoice(req.accessKey, result.intent, result.detected_language)) {
+          return res.status(401).json({error: "A valid access key is required."});
+        }
         const {patientId} = req.access;
         const targets = store.medicines(patientId).filter(m => result.medicines_taken.includes(m.name));
         const takenIntent = ["TAKEN", "PARTIAL"].includes(result.intent);
         const alreadyRecorded = takenIntent && targets.length > 0 && targets.every(m => m.takenAt);
-        store.recordVoice(patientId, result.intent, result.detected_language);
         res.json({
           ...replyFor(result.intent, result.detected_language, alreadyRecorded),
           transcript: result.transcript,

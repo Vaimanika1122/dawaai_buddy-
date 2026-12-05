@@ -7,7 +7,8 @@
     "start": "node server.js",
     "test": "node --test test/*.test.js",
     "provision-demo": "node provision-demo.js",
-    "test:e2e": "node --test e2e/*.test.js"
+    "test:e2e": "node --test e2e/*.test.js",
+    "manage-demo-key": "node manage-demo-key.js"
   },
   "dependencies": {
     "express": "^4.21.2"

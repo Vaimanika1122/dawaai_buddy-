@@ -7,7 +7,9 @@ import wave
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
+from groq import APITimeoutError
 from main import app
 from services.intent import parse_intent
 from services.speech_to_text import transcribe_groq
@@ -18,6 +20,26 @@ class SafetyTests(unittest.TestCase):
             with self.subTest(phrase=phrase), patch("services.intent.Groq") as client:
                 result = parse_intent(phrase)
                 self.assertEqual(result["intent"], "SYMPTOM")
+                self.assertEqual(result["medicines_taken"], [])
+                client.assert_not_called()
+
+    def test_emergency_variants_override_mixed_script_medication_reports(self):
+        cases = [
+            ("Metformin लिया, साँस लेने में दिक्कत", "breathing difficulty"),
+            ("Metformin తీసుకున్నాను, శ్వాస తీసుకోవడంలో ఇబ్బంది", "breathing difficulty"),
+            ("Metformin ತೆಗೆದುಕೊಂಡೆ, ಉಸಿರಾಟದ ತೊಂದರೆ", "breathing difficulty"),
+            ("Metformin le li, seene   mein dard", "chest pain"),
+            ("Metformin taken, I can’t breathe", "breathing difficulty"),
+            ("Metformin लिया। बेहोश", "fainting"),
+            ("Metformin తీసుకున్నాను; మూర్ఛ", "fainting"),
+            ("Metformin ತೆಗೆದುಕೊಂಡೆ. ಮೂರ್ಛೆ", "fainting"),
+            ("Metformin taken, no chest pain", "chest pain"),
+        ]
+        for text, symptom in cases:
+            with self.subTest(text=text), patch("services.intent.Groq") as client:
+                result = parse_intent(text)
+                self.assertEqual(result["intent"], "SYMPTOM")
+                self.assertIn(symptom, result["symptoms"])
                 self.assertEqual(result["medicines_taken"], [])
                 client.assert_not_called()
 
@@ -86,6 +108,32 @@ class IntentTests(unittest.TestCase):
                 self.assertEqual(result["intent"], "UNSURE")
                 self.assertEqual(result["medicines_taken"], [])
 
+    def test_disambiguation_is_local_to_each_alias_occurrence(self):
+        meds = [
+            {"name": "Metformin", "aliases": ["शुगर की गोली", "बड़ी शुगर की गोली"]},
+            {"name": "Amlodipine", "aliases": ["शुगर की गोली"]},
+        ]
+        long_phrase = self.classify("मैंने बड़ी शुगर की गोली ली", "PARTIAL", ["Metformin"], medicines=meds)
+        self.assertEqual(long_phrase["medicines_taken"], ["Metformin"])
+        ambiguous = self.classify("मैंने बड़ी शुगर की गोली ली और शुगर की गोली ली", "PARTIAL", ["Metformin"], medicines=meds)
+        self.assertEqual(ambiguous["intent"], "UNSURE")
+        self.assertEqual(ambiguous["medicines_taken"], [])
+
+    def test_mixed_script_negation_and_contradictory_model_answers(self):
+        for text in (
+            "Metformin nahi ली",
+            "Metformin नही ली",
+            "मैंने Metformin लिया, but didn’t take Amlodipine",
+            "ನಾನು Metformin ತೆಗೆದುಕೊಳ್ಳಲಿಲ್ಲ",
+            "Metformin తీసుకున్నాను, Amlodipine తీసుకోలేదు",
+        ):
+            with self.subTest(text=text):
+                result = self.classify(text, "PARTIAL", ["Metformin"])
+                self.assertEqual(result["intent"], "UNSURE")
+                self.assertEqual(result["medicines_taken"], [])
+        result = self.classify("Metformin maybe", "PARTIAL", ["Metformin"], ["Metformin"])
+        self.assertEqual(result["intent"], "UNSURE")
+
     def test_known_multilingual_alias_beats_generic_text(self):
         result = self.classify("मैंने शुगर की गोली ली", "TAKEN", ["Metformin"])
         self.assertEqual(result["intent"], "PARTIAL")
@@ -133,6 +181,29 @@ class HttpTests(unittest.TestCase):
                 response = self.client.post("/voice/intent", json={"transcript": "I took it"})
                 self.assertEqual(response.status_code, 502)
                 self.assertEqual(response.json(), {"detail": "Intent provider unavailable"})
+
+    def test_groq_timeouts_are_504_without_provider_details(self):
+        timeout = APITimeoutError(request=httpx.Request("POST", "https://example.invalid/internal"))
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-fixture"}):
+            with patch("main.transcribe_audio", side_effect=timeout):
+                response = self.client.post("/voice/process", json={"audio": self.audio()})
+                self.assertEqual(response.status_code, 504)
+                self.assertEqual(response.json(), {"detail": "Speech provider timed out"})
+            with patch("services.intent.Groq") as client:
+                client.return_value.chat.completions.create.side_effect = timeout
+                response = self.client.post("/voice/intent", json={"transcript": "Metformin नहीं ली"})
+                self.assertEqual(response.status_code, 504)
+                self.assertEqual(response.json(), {"detail": "Intent provider timed out"})
+
+    def test_mixed_script_routing_with_explicit_override(self):
+        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            text = "Metformin लिया, ಉಸಿರಾಟದ ತೊಂದರೆ"
+            for requested, expected in (("hinglish", "kannada"), ("hindi", "hindi"), ("english", "english")):
+                with self.subTest(requested=requested):
+                    response = self.client.post("/voice/intent", json={"transcript": text, "language": requested})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["detected_language"], expected)
+                    self.assertEqual(response.json()["intent"], "SYMPTOM")
 
     def test_audio_uses_same_emergency_classifier(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": "test-fixture"}), patch("main.transcribe_audio") as stt:
