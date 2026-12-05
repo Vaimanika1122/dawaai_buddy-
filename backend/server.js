@@ -434,7 +434,8 @@ app.post("/api/onboard", (req, res) => {
 
 app.post("/api/voice-turn", (req, res) => {
   const body = req.body || {};
-  const intent = String(body.intent || "UNCLEAR").toUpperCase();
+  const urgent = /chest\s*(pain|pressure)|difficulty breathing|fainting|सीने में दर्द|ఛాతిలో నొప్పి|ఛాతీ నొప్పి|ಎದೆ ನೋವು/i.test(String(body.transcript || "")+" "+String(body.symptomText || ""));
+  const intent = urgent ? "SYMPTOM" : String(body.intent || "UNCLEAR").toUpperCase();
   const ids = Array.isArray(body.matchedMedicineIds)
     ? body.matchedMedicineIds : [];
 
@@ -521,54 +522,7 @@ app.post("/api/voice-turn", (req, res) => {
 });
 
 // 4. POST /api/verify-strip
-app.post("/api/verify-strip", (req, res) => {
-  const { medicineId, match, remainingTablets } = req.body || {};
-  const med = state.medicines.find((m) => m.id === medicineId);
-
-  if (!med) {
-    return res.status(404).json({
-      error: `Medicine with id "${medicineId}" not found.`,
-      state: getPublicState(),
-    });
-  }
-
-  const patientName = state.patient.name;
-
-  if (match === true) {
-    med.status = "TAKEN";
-    med.verificationBadge = "Strip-Verified";
-    med.takenAt = med.takenAt || formatCurrentTime();
-    if (remainingTablets !== undefined && remainingTablets !== null && !Number.isNaN(Number(remainingTablets))) {
-      med.stock = Math.max(0, Number(remainingTablets));
-    }
-
-    state.failedAttempts = 0;
-    state.showFallbackButtons = false;
-    recomputeRefillWarnings();
-
-    state.telemetry = {
-      ...state.telemetry,
-      detectedIntent: "STRIP_VERIFIED",
-      guardrailAction: `Strip Verified (${med.name})`,
-    };
-
-    return res.json({
-      replyText: `Patta verify ho gaya ${patientName}, bahut accha.`,
-      state: getPublicState(),
-    });
-  }
-
-  state.telemetry = {
-    ...state.telemetry,
-    detectedIntent: "STRIP_MISMATCH",
-    guardrailAction: `Strip Mismatch (${med.name})`,
-  };
-
-  return res.json({
-    replyText: `Yeh sahi patta nahi lag raha ${patientName}, ek baar phir se check kijiye.`,
-    state: getPublicState(),
-  });
-});
+app.post("/api/verify-strip", (_req,res) => res.status(501).json({error:"Image verification is not implemented; a strip image cannot confirm ingestion."}));
 
 // 5a. POST /api/demo-reset
 app.post("/api/demo-reset", (_req, res) => {
@@ -580,76 +534,7 @@ app.post("/api/demo-reset", (_req, res) => {
 });
 
 // 5b. POST /api/simulate-step
-app.post("/api/simulate-step", (req, res) => {
-  const stepNum = Number(req.body?.step);
-
-  if (stepNum === 1) {
-    // Step 1: Hinglish Partial Dose Metformin TAKEN + Low Stock Refill Warning
-    const met = state.medicines.find((m) => m.id === "med_1");
-    if (met && met.status === "TAKEN") {
-      // Reset seed so step 1 cleanly demonstrates stock 3 -> 2 refill warning
-      state = createSeedState();
-    }
-    const result = processVoiceTurn({
-      transcript: "Haan beta, badi wali sugar ki goli le li hai",
-      confidence: 0.96,
-      languageMix: "Hindi + English",
-      intent: "PARTIAL",
-      matchedMedicineIds: ["med_1"],
-    });
-    return res.json({ step: 1, ...result });
-  }
-
-  if (stepNum === 2) {
-    // Step 2: UNSURE Double-Dose Block (ensure med_1 is marked taken if clicked out of order)
-    const met = state.medicines.find((m) => m.id === "med_1");
-    if (met && met.status !== "TAKEN") {
-      met.status = "TAKEN";
-      met.verificationBadge = "Self-Reported";
-      met.takenAt = formatCurrentTime();
-      met.stock = Math.max(0, met.stock - 1);
-      recomputeRefillWarnings();
-    }
-    const result = processVoiceTurn({
-      transcript: "Yaad nahi beta, sugar ki goli subah li thi kya?",
-      confidence: 0.93,
-      languageMix: "Hindi + English",
-      intent: "UNSURE",
-      matchedMedicineIds: ["med_1"],
-    });
-    return res.json({ step: 2, ...result });
-  }
-
-  if (stepNum === 3) {
-    // Step 3: SYMPTOM Urgent Chest Pain / Dizziness Alert
-    const result = processVoiceTurn({
-      transcript: "Beta mujhe chakkar aa rahe hain aur chest pain ho raha hai",
-      confidence: 0.95,
-      languageMix: "Hindi + English",
-      intent: "SYMPTOM",
-      symptomText: "chakkar, chest pain",
-    });
-    return res.json({ step: 3, ...result });
-  }
-
-  if (stepNum === 4) {
-    // Step 4: Low-Confidence 2-Strike Fallback showing YES/NO buttons
-    state.failedAttempts = 1;
-    state.showFallbackButtons = false;
-    const result = processVoiceTurn({
-      transcript: "...mmm... kuch samajh nahi...",
-      confidence: 0.38,
-      languageMix: "Hindi + English",
-      intent: "UNCLEAR",
-    });
-    return res.json({ step: 4, ...result });
-  }
-
-  return res.status(400).json({
-    error: "Invalid step. Expected step 1, 2, 3, or 4.",
-    state: getPublicState(),
-  });
-});
+app.post("/api/simulate-step", (_req,res) => res.status(403).json({error:"State-changing simulation disabled"}));
 
 app.listen(PORT, HOST, () => {
   console.log(`Dawaai-Buddy backend listening on http://${HOST}:${PORT}`);
