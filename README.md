@@ -1,223 +1,82 @@
 # Dawaai Buddy
-**A voice-first medication-support prototype for older adults and their caregivers**
 
-**Team:** Scrumble Muffins | **Hackathon:** Scaler x Wispr Flow, Build for Bharat | **Theme:** Healthcare Access
+Dawaai Buddy is a fictional-data portfolio demo for multilingual medication check-ins. A patient can explicitly record a scheduled dose and an assigned caregiver can review the patient's records. The app supports keyboard and microphone input and displays responses in English, Hindi, Kannada or Telugu. Auto / Hinglish uses speech detection or script detection and falls back to Hindi for replies.
 
-Dawaai Buddy explores a simple question: **Can an older adult report medication status using natural speech while a caregiver sees useful, safety-conscious updates?**
+## Run the demo
 
-This is a **hackathon prototype using fictional demonstration data**, not a medical device or production healthcare system.
+Use Node.js 22.13 or later and Python 3.12. Run these commands from the repository root.
 
-## Quick start — one Docker command
-
-### Requirements
-- Docker Desktop with Docker Compose
-- An internet connection to build images
-- A modern browser (Chrome recommended)
-
-Clone the **public default branch**:
-
-```bash
-git clone https://github.com/Vaimanika1122/dawaai_buddy-.git
-cd dawaai_buddy-
-docker compose up --build
+```sh
+npm ci --prefix backend
+npm run provision-demo --prefix backend
+python -m pip install -r voice-module/requirements.txt
 ```
 
-Open **http://localhost:5500**.
+The provisioning command prints a patient key and a read-only caregiver key for one new fictional workspace. Keep these keys private. Use separate terminals for the services.
 
-This starts all three services **without an API key or `.env` file**. The dashboard is accessible; cloud AI speech recognition and intent classification require a configured Groq key. Without one, the app should not be expected to process live speech.
+```sh
+# Terminal 1
+cd voice-module
+python -m uvicorn main:app --host 127.0.0.1 --port 8001
+```
 
-| Local service | Address | Purpose |
-| --- | --- | --- |
-| Frontend | http://localhost:5500 | Patient and caregiver interface |
-| Safety backend | http://localhost:8000/api/state | Medication and alert demo state |
-| Voice API | http://localhost:8002/docs | FastAPI documentation and voice endpoints |
+```sh
+# Terminal 2, from the repository root
+npm start --prefix backend
+```
 
-Stop with `Ctrl+C`, or use `docker compose down` from a second terminal. For detached mode use `docker compose up --build -d`.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The backend defaults to SQLite in its working directory. Set `DAWAAI_DB_PATH` to the same path for both provisioning and serving if you override it. Set `DAWAAI_VOICE_URL` to change the server-to-server FastAPI origin.
 
-**Verified for submission:** A fresh public GitHub clone with no `voice-module/.env` passed `docker compose config --quiet`; all three Docker containers started successfully. This verifies keyless startup, **not** keyless AI processing or clinical safety.
+Docker Compose v2.24+ is an alternative. Its named volume persists the SQLite database, and only the web app is published on loopback.
 
-## Optional: Enable live AI voice recognition
-
-Copy the placeholder environment file, then enter your **own** Groq key. Never commit credentials.
-
-**Windows PowerShell:**
-```powershell
-Copy-Item voice-module/.env.example voice-module/.env
-notepad voice-module/.env
+```sh
 docker compose up --build -d
+docker compose exec backend node provision-demo.js
 ```
 
-**macOS/Linux:**
-```bash
-cp voice-module/.env.example voice-module/.env
-# Edit voice-module/.env locally with a text editor.
-docker compose up --build -d
-```
+### Reproducible walkthrough
 
-Example `voice-module/.env` contents:
+1. Sign in with the patient key. Confirm one fictional dose. The date, schedule item and recorded time appear in the tracker. Dismiss the confirmation dialog on the other dose to check that its state stays pending.
+2. Set the language to Auto / Hinglish and submit `ఛాతీలో నొప్పి` as typed text. The bundled phrase rules produce a Telugu reply and a dashboard symptom event without a Groq key. Use fictional input throughout.
+3. Sign in with the caregiver key in a second tab and refresh after the patient's actions. The workspace shows the same recorded dose and symptom event in read-only mode.
+4. Restart Express and refresh to verify persistence. To start a fresh fictional session, provision a new workspace using the same database. Each workspace has its own keys and records.
 
-```dotenv
-STT_PROVIDER=groq
-GROQ_API_KEY=YOUR_OWN_KEY_HERE
-WISPR_API_KEY=
-```
+For live speech or ordinary intent classification, create `voice-module/.env` from `voice-module/.env.example` and supply an authorized Groq key. Restart voice processing after changing configuration. Speech mode sends a recording to Groq for transcription, then sends the transcript and fictional schedule context for classification. Keep input fictional. Browser speech synthesis is optional and voice availability depends on the device.
 
-The current `STT_PROVIDER` is `groq`. `WISPR_API_KEY` is a placeholder for **future** Wispr integration; Wispr is **not** currently used by this prototype. The `.env` files and virtual environments are excluded from version control and Docker build contexts.
+## Architecture and APIs
 
-## What the prototype demonstrates
+The browser uses a same-origin Express API. Express authenticates the key, loads the assigned patient schedule, forwards permitted input to private FastAPI and maps the validated result to a fixed reply. Audio and typed text converge at the same classifier. The FastAPI service applies emergency phrase rules before any model call. SQLite migrations create patient, membership, schedule, daily confirmation and event tables.
 
-1. **Speak:** The browser records a microphone utterance in a voice-call interaction.
-2. **Transcribe:** A Python FastAPI service submits audio to Groq Whisper Large V3.
-3. **Interpret:** A Groq-hosted language model classifies the utterance into one of six intents.
-4. **Apply guardrails:** A separate Node.js safety backend determines the permitted response. An AI interpretation alone never records a taken dose.
-5. **Respond:** The browser plays a safety-approved response in the selected supported language using Edge neural text-to-speech.
-6. **Review:** A caregiver-oriented dashboard shows the demo medication state and symptom alerts.
-
-### Supported intent labels
-
-| Label | Meaning |
-| --- | --- |
-| `TAKEN` | Reports taking scheduled medicine(s) |
-| `PARTIAL` | Reports taking some of the scheduled medicine(s) |
-| `NOT_TAKEN` | Reports not taking medicine |
-| `REFUSED` | Refuses medication |
-| `UNSURE` | Cannot remember or unclear |
-| `SYMPTOM` | Reports a symptom or health concern |
-
-**Safety behavior:** A `TAKEN` or `PARTIAL` classification requests explicit confirmation through the medication tracker; it does not mark a dose as taken by itself. Repeating confirmation for the same demo dose does not repeatedly reduce stock. `UNSURE` advises checking with a caregiver before another dose. A symptom report creates a dashboard alert; it is **not** a real emergency notification.
-
-Speech understanding has been exercised with English, Hindi/Hinglish and some Telugu; Kannada and broader multilingual accuracy are **not fully validated**. Automatic detection may mis-transcribe medicine names or choose the wrong script. Fixed safety response templates are implemented for English, Hindi (including Hinglish selection), Telugu and Kannada. Neural speech uses corresponding voices with browser speech fallback. Multilingual audio and translation accuracy still require validation.
-
-## Architecture
-
-```text
-Browser (HTML/CSS/JavaScript; microphone + dashboards)
-    |                  |
-    | /voice/process   | /api/voice-turn and /api/state
-    v                  v
-FastAPI voice API      Node.js / Express safety backend
-    |                  |
-    | Groq Whisper     | In-memory medicines, confirmations,
-    | Groq LLM         | refill warnings and dashboard alerts
-    v                  |
-Intent + transcript --> Safety decision
-                           |
-                           v
-                 /voice/speak (Edge TTS)
-                           |
-                           v
-                    Browser playback
-```
-
-- **Frontend:** static HTML, CSS and JavaScript served by Nginx
-- **Safety/backend:** Express / Node.js, in-memory fictional patient state
-- **Voice:** Python, FastAPI, Groq Whisper Large V3, Groq LLM and Edge TTS
-- **Deployment:** Docker Compose for reproducible local startup; Railway used for an experimental public deployment
-
-### Repository structure
-
-```text
-dawaai_buddy-/
-├── frontend/
-│   ├── index.html
-│   ├── css/
-│   ├── js/
-│   ├── img/
-│   └── Dockerfile
-├── backend/
-│   ├── server.js
-│   ├── package.json
-│   └── Dockerfile
-├── voice-module/
-│   ├── main.py
-│   ├── services/
-│   ├── static/
-│   ├── tests/
-│   ├── requirements.txt
-│   ├── .env.example
-│   └── Dockerfile
-├── docker-compose.yml
-├── .dockerignore
-└── README.md
-```
-
-Emergency symptom phrases are additionally checked independently of the language model before intent classification. This is a conservative prototype safeguard, not a guarantee of emergency detection; transcription errors can still cause missed symptoms.
-
-## Demo walkthrough
-
-Use fictional data only. Start at http://localhost:5500 after Docker setup.
-
-| Test phrase | Expected *intended* behavior |
-| --- | --- |
-| "I have taken my Metformin tablet." | Recognize a reported dose; ask for manual confirmation |
-| "I don't remember if I took it." | Uncertainty response; caution about an additional dose |
-| "I haven't taken my medicine." | Not-taken response; no automatic dosage instruction |
-| "I have chest pain." | Safety response plus an urgent **dashboard-only** alert |
-
-Results can vary because transcription and intent classification use external AI services. Medicine-name matching is not perfectly reliable. Where recognition is uncertain, the conservative behavior is to request clarification rather than record ingestion.
-
-## API reference
-
-**Voice API (local port 8002)**
-
-| Method | Endpoint | Function |
+| Endpoint | Access | Behavior |
 | --- | --- | --- |
-| GET | `/health` | Voice-service health |
-| POST | `/voice/process` | Audio transcription + intent extraction |
-| POST | `/voice/intent` | Intent extraction from supplied text |
-| POST | `/voice/speak` | Neural audio playback generation |
+| `GET /health` | Public | Express process health |
+| `GET /api/state` | Patient or assigned caregiver | Schedule, stock, records for the current Kolkata day and up to 30 recent check-ins |
+| `POST /api/confirm-dose` | Patient | Accepts `medicineId`, `doseDay` and `confirmed: true`. Same-dose retries return `duplicate: true`. Stale dates return 409. |
+| `POST /api/voice-turn` | Patient | Accepts `language` and exactly one of `audio` (base64 WAV) or `transcript`. Returns the transcript, intent, detected language and reviewed reply. |
+| `POST /voice/process`, `POST /voice/intent` | Private FastAPI | Transcription and classification, or classification alone |
 
-**Safety API (local port 8000)**
+Use `Authorization: Bearer <key>` for Express API calls. Invalid or expired keys return 401 and role violations return 403. Voice provider configuration errors return 503, timeouts at the Express gateway return 504, and upstream failures return 502.
 
-| Method | Endpoint | Function |
-| --- | --- | --- |
-| GET | `/api/state` | Read demonstration state |
-| POST | `/api/voice-turn` | Safety response and symptom alert |
-| POST | `/api/confirm-dose` | Explicit dose confirmation |
-| POST | `/api/demo-reset` | Reset demonstration data |
+## Security and limitations
 
-Additional simulator and strip-verification routes in the backend are experimental and should not be treated as verified medication ingestion.
+- The development server binds to loopback by default. Keep FastAPI private. Keys are random, stored as hashes and expire after 30 days. The browser keeps keys in memory for the tab session. Public hosting would require HTTPS, a full identity and revocation workflow, abuse monitoring, and a privacy review.
+- The app records self-reported intake through an explicit confirmation. Each medicine has one demo schedule occurrence per Kolkata calendar day. There is no prescription entry, multi-dose scheduling, historical backfill, clinical validation, emergency dispatch, reminder calling, or strip verification.
+- Emergency phrase matching is limited, and classifier outputs can be wrong. The app records symptom events for dashboard review. It sends no SMS or calls and does not give dosing instructions. Use emergency services for real emergencies.
+- The database persists dose metadata and check-in intent/language/timestamp. It does not persist recordings or transcripts. Local SQLite files are not encrypted by the app. Rate limiting is per Express process.
+- Fictional schedule and stock come from the provisioning command. Recorded check-ins and stock changes in the dashboard are actual application records. Earlier fixed analytics, simulated notifications and fabricated verification screens were removed.
 
-## Public demo (optional)
+## Tests
 
-**Experimental site:** https://dawaaibuddy-production.up.railway.app
+```sh
+npm test --prefix backend
+cd voice-module
+python -m unittest discover -s tests -v
+```
 
-The frontend and backend endpoints have responded publicly, but the cloud voice path has also shown intermittent timeouts. **Do not assume the public demo is always fully functional.** The source-controlled Docker workflow above is the primary evaluation path. Public visitors also share demo state, so do **not** enter real patient information.
+For Chromium end-to-end checks, run `npx playwright install chromium` inside `backend`. Start the keyless FastAPI service and run this from the root in another terminal.
 
-## Third-party dependencies, limitations and risks
+```sh
+DAWAAI_TEST_VOICE_URL=http://127.0.0.1:8001 npm run test:e2e --prefix backend
+```
 
-| Dependency | Usage | Main limitation/risk |
-| --- | --- | --- |
-| Groq Whisper Large V3 | Speech-to-text | Requires API key, connectivity, quota; medical names can be mistranscribed |
-| Groq-hosted LLM | Intent classification | Model may misclassify; outputs require independent safety handling |
-| Edge neural TTS | Spoken safety response | External network service; multilingual voices implemented, runtime validation pending |
-| Railway | Optional cloud hosting | Availability, networking, quotas and possible billing |
-| Docker / Nginx / Node / FastAPI | Local app and API delivery | Requires Docker and a supported local machine |
-
-This prototype contains **in-memory**, non-persistent medication data. It has **no authentication or per-user isolation**, no clinically verified medical guidance, no validated medicine-strip verification, and no real SMS/WhatsApp/caregiver notifications. Some trends, historical call entries, contacts and verification flows are demonstration UI data. Public hosting should not be used with real health records or phone numbers. Demo phone/contact fields are illustrative and should not be used for outreach.
-
-## Product opportunity and launch hypothesis
-
-**Primary users:** older adults managing recurring medicines, family caregivers, and potentially care coordinators. **Initial use case:** an assisted household or senior-care pilot where speech reduces typing and a caregiver reviews status.
-
-**Pilot plan (proposed, not achieved):** conduct opt-in supervised usability tests with a small set of households; validate speech comprehensibility and false-positive/false-negative medicine matching; separately audit medication safety; add consent, authentication and persistence before any real-world deployment.
-
-**Possible distribution:** family caregiver referral, senior communities, local pharmacies and elder-care providers. A low-cost subscription or institutional licensing could be explored only after real validation. No adoption, market share, paid customers or clinical effectiveness is claimed.
-
-**Roadmap:** validate and improve Indian-language speech and replies; integrate Wispr when available; harden safety and confirmatory workflows; add secure user accounts, persistent schedules and authorized caregiver notifications; clinically validate before healthcare use.
-
-## Team
-
-**Scrumble Muffins** — students at CMR Institute of Technology, Bengaluru.
-
-- Frontend and user experience
-- Voice AI and speech integration
-- Backend state and safety logic
-
-## Medical and privacy disclaimer
-
-**Dawaai Buddy is an educational hackathon prototype only.** It is not a medical device, does not verify medicine ingestion, and must not guide real medical or emergency decisions. Seek qualified medical assistance for symptoms and emergencies. Never upload real patient information, actual caregiver phone numbers or private health records to this public demonstration.
-
----
-
-**Built for Build for Bharat — voice-first accessibility for everyday healthcare support.**
+See [STATUS.md](STATUS.md) for verification results and [HANDOVER.md](HANDOVER.md) for engineering follow-up.
