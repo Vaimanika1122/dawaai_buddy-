@@ -1,13 +1,22 @@
 {
   "name": "dawaai-buddy-backend",
   "version": "1.0.0",
-  "description": "Lightweight in-memory Express backend for Dawaai-Buddy, a voice-first medicine companion for elderly Indians.",
+  "description": "Authenticated Dawaai Buddy portfolio demo",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "provision-demo": "node provision-demo.js",
+    "test:e2e": "node --test e2e/*.test.js",
+    "manage-demo-key": "node manage-demo-key.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
     "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }

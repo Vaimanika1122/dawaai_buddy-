@@ -1,16 +1,6 @@
 class VoiceRecorder {
-    constructor() {
-        this.stream = null;
-        this.recorder = null;
-        this.chunks = [];
-    }
-
-    async start() {
-        if (this.recorder?.state === "recording") {
-            throw new Error("Already recording");
-        }
-
-        this.stream = await navigator.mediaDevices.getUserMedia({
+    async start(onInterrupted) {
+        const stream = await navigator.mediaDevices.getUserMedia({
             audio: {
                 channelCount: 1,
                 echoCancellation: true,
@@ -18,57 +8,79 @@ class VoiceRecorder {
                 autoGainControl: true
             }
         });
-
-        this.chunks = [];
-
+        const session = {stream, chunks: []};
+        this.session = session;
+        const interrupt = () => {
+            if (this.session !== session) return;
+            const error = new Error("Recording was interrupted. Try the microphone again or use the text check-in.");
+            this.cancel();
+            if (session.reject) session.reject(error);
+            else onInterrupted(error);
+        };
         try {
-            this.recorder = new MediaRecorder(this.stream);
-
-            this.recorder.ondataavailable = (event) => {
-                if (event.data.size > 0) {
-                    this.chunks.push(event.data);
-                }
+            const recorder = new MediaRecorder(stream);
+            session.recorder = recorder;
+            session.interrupt = interrupt;
+            for (const track of stream.getTracks()) {
+                track.addEventListener("ended", interrupt);
+                if (track.readyState === "ended") throw new Error("The microphone disconnected. Try again or use the text check-in.");
+            }
+            recorder.ondataavailable = ({data}) => {
+                if (data.size) session.chunks.push(data);
             };
-
-            this.recorder.start();
+            recorder.onerror = interrupt;
+            recorder.onstop = interrupt;
+            recorder.start();
         } catch (error) {
-            this.stream.getTracks().forEach(track => track.stop());
+            this.cancel();
             throw error;
         }
     }
 
+    cancel() {
+        const session = this.session;
+        if (!session) return;
+        this.session = null;
+        clearTimeout(session.timer);
+        const recorder = session.recorder;
+        if (recorder) {
+            recorder.ondataavailable = recorder.onerror = recorder.onstop = null;
+            try {
+                if (recorder.state !== "inactive") recorder.stop();
+            } catch {
+                // The stream can end between checking state and stopping.
+            }
+        }
+        for (const track of session.stream.getTracks()) {
+            track.removeEventListener("ended", session.interrupt);
+            track.stop();
+        }
+    }
+
     async stop() {
-        if (!this.recorder ||
-            this.recorder.state !== "recording") {
-            throw new Error("No active recording");
+        const session = this.session;
+        if (session?.recorder?.state !== "recording") {
+            this.cancel();
+            throw new Error("The recording ended before it could be saved. Try again or use text.");
         }
 
-        return new Promise((resolve, reject) => {
-            this.recorder.onstop = async () => {
-                try {
-                    const blob = new Blob(this.chunks, {
-                        type: this.recorder.mimeType
-                    });
-
-                    const wav = await this.convertToWav(blob);
-                    const base64 = await this.toBase64(wav);
-
-                    resolve({
-                        blob: wav,
-                        base64: base64
-                    });
-                } catch (error) {
-                    reject(error);
-                } finally {
-                    this.stream.getTracks().forEach(
-                        track => track.stop()
-                    );
-                    this.chunks = [];
-                }
+        const blob = await new Promise((resolve, reject) => {
+            session.reject = reject;
+            session.timer = setTimeout(session.interrupt, 4000);
+            session.recorder.onstop = () => {
+                const recording = new Blob(session.chunks, {type: session.recorder.mimeType});
+                this.cancel();
+                resolve(recording);
             };
-
-            this.recorder.stop();
+            try {
+                session.recorder.stop();
+            } catch (error) {
+                this.cancel();
+                reject(error);
+            }
         });
+        const wav = await this.convertToWav(blob);
+        return this.toBase64(wav);
     }
 
     async convertToWav(blob) {
